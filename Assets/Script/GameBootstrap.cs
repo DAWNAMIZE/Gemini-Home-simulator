@@ -76,6 +76,9 @@ public class GameBootstrap : MonoBehaviour
         WeaponHUD.GetOrCreate();
         SlotActionUI.GetOrCreate();
 
+        if (inventory.GetComponent<AutoShooter>() == null)
+            inventory.gameObject.AddComponent<AutoShooter>();
+
         if (SaveGameManager.pendingContinue)
         {
             SaveGameManager.pendingContinue = false;

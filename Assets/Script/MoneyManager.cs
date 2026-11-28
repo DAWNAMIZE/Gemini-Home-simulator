@@ -12,7 +12,7 @@ public class MoneyManager : MonoBehaviour
 
     [Header("Money")]
     [Tooltip("Seed money for a new run so the player can shop at the market.")]
-    public int startingMoney = 250;
+    public int startingMoney = 10000;
     public int money;
 
     public event Action<int> MoneyChanged;

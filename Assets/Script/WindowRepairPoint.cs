@@ -28,7 +28,15 @@ public class WindowRepairPoint : MonoBehaviour, IInteractable
 
     [Range(0f, 1f)] public float repairVolume = 1f;
 
+    [Header("Auto Repair")]
+    [Tooltip("Boards the window automatically while the hammer is held nearby.")]
+    public bool autoRepair = true;
+
+    [Tooltip("Seconds the hammer must stay within range before the window boards itself.")]
+    public float autoRepairDelay = 0.35f;
+
     private bool promptVisible;
+    private float autoRepairTimer;
 
     public bool HasHammer
     {
@@ -44,24 +52,50 @@ public class WindowRepairPoint : MonoBehaviour, IInteractable
 
     void Update()
     {
-        bool canShow = false;
+        bool inRange = false;
 
         if (PlayerInventory.instance != null && barricade == null)
         {
             float distance = Vector3.Distance(
                 PlayerInventory.instance.transform.position, transform.position);
-            canShow = distance <= interactionRange && HasHammer;
+            inRange = distance <= interactionRange && HasHammer;
         }
 
-        if (canShow && !promptVisible)
+        if (!inRange)
+        {
+            autoRepairTimer = 0f;
+            if (promptVisible)
+            {
+                promptVisible = false;
+                RepairUI.HideIf(this);
+            }
+            return;
+        }
+
+        if (autoRepair)
+        {
+            // Auto mode never needs the repair prompt.
+            if (promptVisible)
+            {
+                promptVisible = false;
+                RepairUI.HideIf(this);
+            }
+
+            autoRepairTimer += Time.deltaTime;
+            if (autoRepairTimer >= Mathf.Max(0f, autoRepairDelay))
+            {
+                autoRepairTimer = 0f;
+                Repair();
+            }
+            return;
+        }
+
+        autoRepairTimer = 0f;
+
+        if (!promptVisible)
         {
             promptVisible = true;
             RepairUI.Show(this);
-        }
-        else if (!canShow && promptVisible)
-        {
-            promptVisible = false;
-            RepairUI.HideIf(this);
         }
     }
 

@@ -54,7 +54,8 @@ public class PhoneUIManager : MonoBehaviour
     [Tooltip("Removes the health bar from the phone; health is shown on the main HUD instead.")]
     public bool hidePhoneHealthBar = true;
 
-    public Vector2 hudVitalsPosition = new Vector2(24f, -24f);
+    [Tooltip("Top-left anchored position. Sits below the money panel by default.")]
+    public Vector2 hudVitalsPosition = new Vector2(24f, -116f);
     public Color hudVitalsPanelColor = new Color(0.04f, 0.05f, 0.07f, 0.55f);
 
     private const float HudPadding = 12f;
