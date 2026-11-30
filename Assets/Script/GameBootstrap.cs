@@ -49,6 +49,7 @@ public class GameBootstrap : MonoBehaviour
         if (inventory == null) yield break; // main menu / empty scene
 
         RuntimeUI.EnsureEventSystem();
+        EnsureGroundLayer();
 
         CustomerTray.AttachToSceneTrays();
         DishSpawnManager spawnManager = DishSpawnManager.GetOrCreate();
@@ -113,8 +114,7 @@ public class GameBootstrap : MonoBehaviour
     /// runtime bake keeps customers working if the asset is ever lost or the
     /// scene is duplicated.
     /// </summary>
-    private static void EnsureNavMesh()
-    {
+    private static void EnsureNavMesh()    {
         Unity.AI.Navigation.NavMeshSurface surface =
             Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>(
                 FindObjectsInactive.Include);

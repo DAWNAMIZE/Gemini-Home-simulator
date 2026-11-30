@@ -55,7 +55,30 @@ public class BackpackUIManager : MonoBehaviour
     [Tooltip("Show the item's initials when it has no icon.")]
     public bool showInitialsWhenNoIcon = true;
 
+    [Header("Runtime Hotbar")]
+    [Tooltip("Rebuilds the four hotbar slots at runtime so they are always visible on the main HUD.")]
+    public bool buildRuntimeHotbar = true;
+
+    [Tooltip("Background color of the hotbar strip.")]
+    public Color hotbarPanelColor = new Color(0.04f, 0.05f, 0.07f, 0.78f);
+
+    [Tooltip("Background color of the STASH button shown while an inventory item is in the hand.")]
+    public Color stashButtonColor = new Color(1f, 0.78f, 0.25f, 1f);
+
     private const int VisibleSlotCount = 4;
+    private const float HotbarSlotSize = 132f;
+    private const float HotbarSlotSpacing = 10f;
+    private const float HotbarPadding = 10f;
+    private const float HotbarBottomOffset = 30f;
+    private const float StashButtonWidth = 420f;
+    private const float StashButtonHeight = 66f;
+    private const float StashButtonGap = 12f;
+
+    private RectTransform hotbarRoot;
+    private Button stashButton;
+    private TMP_Text stashButtonLabel;
+    private bool runtimeHotbarBuilt;
+    private Sprite roundedSprite;
 
     /// <summary>
     /// One optional icon that replaces the icon of a named item.
@@ -95,17 +118,20 @@ public class BackpackUIManager : MonoBehaviour
         }
 
         EnsureSlotIcons();
+        BuildRuntimeHotbar();
         EnsureSlotVisuals();
     }
 
     void Start()
     {
         RefreshUI();
+        RefreshStashButton();
     }
 
     void Update()
     {
         RefreshSelectionHighlight();
+        RefreshStashButton();
 
         if (PlayerInventory.instance == null) return;
 
@@ -154,6 +180,196 @@ public class BackpackUIManager : MonoBehaviour
                 slotVisuals[i] = visual;
             }
         }
+    }
+
+    /// <summary>
+    /// Builds a readable four-slot hotbar on the main HUD. The old scene
+    /// slots were scaled and positioned off the bottom-left corner, which made
+    /// them effectively invisible, so this runtime strip replaces them while
+    /// keeping the same InventorySlot click behaviour.
+    /// </summary>
+    private void BuildRuntimeHotbar()
+    {
+        if (!buildRuntimeHotbar || runtimeHotbarBuilt) return;
+
+        Transform mobile = transform.Find("MobileControls");
+        if (mobile == null) return;
+
+        runtimeHotbarBuilt = true;
+
+        Transform legacy = mobile.Find("Inventory");
+        if (legacy != null) legacy.gameObject.SetActive(false);
+
+        Sprite sprite = GetRoundedSprite();
+
+        float totalWidth = VisibleSlotCount * HotbarSlotSize +
+                           (VisibleSlotCount - 1) * HotbarSlotSpacing;
+        float barWidth = totalWidth + HotbarPadding * 2f;
+        float barHeight = HotbarSlotSize + HotbarPadding * 2f;
+
+        GameObject rootGo = new GameObject("Hotbar",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        rootGo.transform.SetParent(mobile, false);
+
+        hotbarRoot = rootGo.GetComponent<RectTransform>();
+        hotbarRoot.anchorMin = new Vector2(0.5f, 0f);
+        hotbarRoot.anchorMax = new Vector2(0.5f, 0f);
+        hotbarRoot.pivot = new Vector2(0.5f, 0f);
+        hotbarRoot.anchoredPosition = new Vector2(-56f, HotbarBottomOffset);
+        hotbarRoot.sizeDelta = new Vector2(barWidth, barHeight);
+
+        Image background = rootGo.GetComponent<Image>();
+        background.sprite = sprite;
+        background.type = Image.Type.Sliced;
+        background.color = hotbarPanelColor;
+        background.raycastTarget = false;
+
+        Image[] icons = new Image[VisibleSlotCount];
+        for (int i = 0; i < VisibleSlotCount; i++)
+        {
+            GameObject slotGo = new GameObject("HotbarSlot_" + (i + 1),
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image),
+                typeof(Button), typeof(InventorySlot));
+            slotGo.transform.SetParent(hotbarRoot, false);
+
+            RectTransform slotRect = slotGo.GetComponent<RectTransform>();
+            slotRect.anchorMin = new Vector2(0f, 0.5f);
+            slotRect.anchorMax = new Vector2(0f, 0.5f);
+            slotRect.pivot = new Vector2(0f, 0.5f);
+            slotRect.anchoredPosition = new Vector2(
+                HotbarPadding + i * (HotbarSlotSize + HotbarSlotSpacing), 0f);
+            slotRect.sizeDelta = new Vector2(HotbarSlotSize, HotbarSlotSize);
+
+            Image frame = slotGo.GetComponent<Image>();
+            frame.sprite = sprite;
+            frame.type = Image.Type.Sliced;
+            frame.color = frameColor;
+            frame.raycastTarget = true;
+
+            Button button = slotGo.GetComponent<Button>();
+            button.targetGraphic = frame;
+            Navigation navigation = button.navigation;
+            navigation.mode = Navigation.Mode.None;
+            button.navigation = navigation;
+
+            InventorySlot slot = slotGo.GetComponent<InventorySlot>();
+            slot.slotIndex = i;
+            icons[i] = frame;
+        }
+
+        slotIcons = icons;
+        slotCustomIcons = EnsureArraySize(slotCustomIcons, VisibleSlotCount);
+
+        BuildStashButton(mobile, sprite);
+    }
+
+    private void BuildStashButton(Transform mobile, Sprite sprite)
+    {
+        GameObject buttonGo = new GameObject("StashButton",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonGo.transform.SetParent(mobile, false);
+
+        RectTransform rt = buttonGo.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(-56f,
+            HotbarBottomOffset + HotbarSlotSize + HotbarPadding * 2f + StashButtonGap);
+        rt.sizeDelta = new Vector2(StashButtonWidth, StashButtonHeight);
+
+        Image image = buttonGo.GetComponent<Image>();
+        image.sprite = sprite;
+        image.type = Image.Type.Sliced;
+        image.color = stashButtonColor;
+        image.raycastTarget = true;
+
+        stashButton = buttonGo.GetComponent<Button>();
+        stashButton.targetGraphic = image;
+        Navigation navigation = stashButton.navigation;
+        navigation.mode = Navigation.Mode.None;
+        stashButton.navigation = navigation;
+        stashButton.onClick.AddListener(OnStashClicked);
+
+        stashButtonLabel = RuntimeUI.CreateText(buttonGo.transform, "Label", "STASH ITEM",
+            26f, new Color(0.06f, 0.05f, 0.03f, 1f));
+        RectTransform labelRect = stashButtonLabel.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+
+        buttonGo.SetActive(false);
+    }
+
+    private void RefreshStashButton()
+    {
+        if (stashButton == null) return;
+
+        PlayerInventory inventory = PlayerInventory.instance;
+        bool show = inventory != null && inventory.HasStashableHeldItem;
+
+        if (stashButton.gameObject.activeSelf != show)
+            stashButton.gameObject.SetActive(show);
+
+        if (show && stashButtonLabel != null)
+        {
+            string itemName = inventory.GetItemIdentifier(inventory.currentlyHeldModel);
+            stashButtonLabel.text = string.IsNullOrEmpty(itemName)
+                ? "STASH ITEM"
+                : "STASH " + itemName.ToUpperInvariant();
+        }
+    }
+
+    private void OnStashClicked()
+    {
+        if (PlayerInventory.instance != null)
+            PlayerInventory.instance.StashHeldItem();
+
+        RefreshStashButton();
+        RefreshUI();
+    }
+
+    private Sprite GetRoundedSprite()
+    {
+        if (roundedSprite != null) return roundedSprite;
+
+        const int size = 64;
+        const int radius = 14;
+
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.name = "HotbarRounded";
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Bilinear;
+
+        Color32[] pixels = new Color32[size * size];
+        float half = size * 0.5f;
+        float straightHalf = half - radius;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs(x + 0.5f - half) - straightHalf;
+                float dy = Mathf.Abs(y + 0.5f - half) - straightHalf;
+                float outsideX = Mathf.Max(dx, 0f);
+                float outsideY = Mathf.Max(dy, 0f);
+                float outside = Mathf.Sqrt(outsideX * outsideX + outsideY * outsideY) - radius;
+                float inside = Mathf.Min(Mathf.Max(dx, dy), 0f);
+                float distance = outside + inside;
+                byte alpha = (byte)Mathf.Clamp(
+                    Mathf.RoundToInt((0.5f - distance) * 255f), 0, 255);
+                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
+
+        roundedSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+            new Vector4(radius, radius, radius, radius));
+        roundedSprite.name = "HotbarRounded";
+        return roundedSprite;
     }
 
     /// <summary>
@@ -243,6 +459,7 @@ public class BackpackUIManager : MonoBehaviour
         }
 
         RefreshSelectionHighlight(true);
+        RefreshStashButton();
         hasItemsSnapshot = true;
     }
 

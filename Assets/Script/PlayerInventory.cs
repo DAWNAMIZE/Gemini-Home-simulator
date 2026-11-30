@@ -27,6 +27,28 @@ public class PlayerInventory : MonoBehaviour
     public bool IsHandEmpty => currentlyHeldModel == null;
     public bool HasItemInHand => currentlyHeldModel != null;
 
+    /// <summary>
+    /// True when the item in the hand belongs to a backpack slot, so it can
+    /// be put back with <see cref="StashHeldItem"/> instead of being dropped.
+    /// </summary>
+    public bool HasStashableHeldItem
+    {
+        get
+        {
+            if (currentlyHeldModel == null) return false;
+
+            if (selectedSlotIndex >= 0 &&
+                selectedSlotIndex < backpackItems.Count &&
+                (heldModelIsTemporary ||
+                 backpackItems[selectedSlotIndex] == currentlyHeldModel))
+            {
+                return true;
+            }
+
+            return FindSlotByItemName(currentlyHeldModel.name) >= 0;
+        }
+    }
+
     public FoodDish HeldFood =>
         currentlyHeldModel != null
             ? currentlyHeldModel.GetComponentInParent<FoodDish>()
@@ -350,6 +372,59 @@ public class PlayerInventory : MonoBehaviour
 
         SetDropButtonVisible(false);
         if (WeaponHUD.instance != null) WeaponHUD.instance.Refresh();
+    }
+
+    /// <summary>
+    /// Puts the held item back into its backpack slot without dropping it into
+    /// the world. Temporary hand copies are destroyed; the backpack keeps the
+    /// prefab asset, so the item is still available from the hotbar.
+    /// </summary>
+    public bool StashHeldItem()
+    {
+        if (currentlyHeldModel == null) return false;
+
+        int slot = -1;
+        if (selectedSlotIndex >= 0 &&
+            selectedSlotIndex < backpackItems.Count &&
+            (heldModelIsTemporary || backpackItems[selectedSlotIndex] == currentlyHeldModel))
+        {
+            slot = selectedSlotIndex;
+        }
+        else
+        {
+            slot = FindSlotByItemName(currentlyHeldModel.name);
+        }
+
+        if (slot < 0)
+        {
+            ToastUI.Show("That item is not in your backpack.");
+            return false;
+        }
+
+        GameObject held = currentlyHeldModel;
+        string displayName = GetItemIdentifier(held);
+
+        if (heldModelIsTemporary)
+        {
+            Destroy(held);
+        }
+        else
+        {
+            held.transform.SetParent(transform, false);
+            SetPhysicsIdle(held);
+            held.SetActive(false);
+        }
+
+        currentlyHeldModel = null;
+        selectedSlotIndex = -1;
+        heldModelIsTemporary = false;
+
+        SetDropButtonVisible(false);
+        RefreshBackpackUI();
+        if (WeaponHUD.instance != null) WeaponHUD.instance.Refresh();
+
+        ToastUI.Show("Stashed " + displayName);
+        return true;
     }
 
     /// <summary>

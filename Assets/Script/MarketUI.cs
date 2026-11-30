@@ -76,7 +76,7 @@ public class MarketUI : MonoBehaviour
         if (TryBindExistingUI())
         {
             WireExistingButtons();
-            if (panel != null) panel.SetActive(false);
+            HideInternal();
         }
     }
 
@@ -90,7 +90,12 @@ public class MarketUI : MonoBehaviour
         Build();
         buyCart.Clear();
         sellCart.Clear();
-        panel.SetActive(true);
+
+        // The backdrop is a full-screen raycast target. Reactivate the canvas
+        // before showing the panel, and deactivate the whole canvas on close so
+        // it cannot keep swallowing touches after the market is dismissed.
+        if (canvas != null) canvas.gameObject.SetActive(true);
+        if (panel != null) panel.SetActive(true);
         EnsureParentsActive();
         RefreshAll();
     }
@@ -98,6 +103,7 @@ public class MarketUI : MonoBehaviour
     private void HideInternal()
     {
         if (panel != null) panel.SetActive(false);
+        if (canvas != null) canvas.gameObject.SetActive(false);
     }
 
     // ------------------------------------------------------------------
@@ -189,7 +195,7 @@ public class MarketUI : MonoBehaviour
             new Color(0.24f, 0.22f, 0.22f, 1f), HideInternal);
 
         wired = true;
-        panel.SetActive(false);
+        HideInternal();
     }
 
     /// <summary>
