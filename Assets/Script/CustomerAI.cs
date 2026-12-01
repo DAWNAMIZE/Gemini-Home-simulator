@@ -28,6 +28,10 @@ public class CustomerAI : MonoBehaviour
     public float maxStepUp = 0.85f;
     public float verticalFollowSpeed = 6f;
 
+    [Header("Ground Detection")]
+    [Tooltip("Layers treated as walkable ground. Leave empty to prefer the project's 'Ground' layer, then fall back to any collider.")]
+    public LayerMask groundLayers;
+
     [Header("Order")]
     public string requestedDish = "";
     public float eatDuration = 9f;
@@ -69,6 +73,7 @@ public class CustomerAI : MonoBehaviour
     private bool usingAgent;
     private Vector3 navSeatPoint;
     private Vector3 navEntryPoint;
+    private int preferredGroundMask;
 
     void Awake()
     {
@@ -79,7 +84,20 @@ public class CustomerAI : MonoBehaviour
         if (capsuleHalfHeight <= 0.21f)
             capsuleHalfHeight = 1f;
 
+        ResolveGroundLayers();
         EnsureAgent();
+    }
+
+    private void ResolveGroundLayers()
+    {
+        if (groundLayers.value != 0)
+        {
+            preferredGroundMask = groundLayers.value;
+            return;
+        }
+
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        preferredGroundMask = groundLayer >= 0 ? 1 << groundLayer : 0;
     }
 
     void OnDestroy()
@@ -106,6 +124,8 @@ public class CustomerAI : MonoBehaviour
         if (bodyCollider != null)
             capsuleHalfHeight = Mathf.Max(0.2f, bodyCollider.bounds.extents.y);
         if (capsuleHalfHeight <= 0.21f) capsuleHalfHeight = 1f;
+
+        ResolveGroundLayers();
 
         Vector3 start = GroundedCenter(spawnPosition, spawnPosition.y + capsuleHalfHeight);
         transform.position = start;
@@ -700,7 +720,8 @@ public class CustomerAI : MonoBehaviour
     /// <summary>
     /// Finds the walkable surface below the customer. Hits more than a small
     /// step above the current ground (table tops, the seat block) are ignored
-    /// so the customer keeps following the floor.
+    /// so the customer keeps following the floor. Hits on the Ground layer are
+    /// preferred so rocks and furniture never become the walking surface.
     /// </summary>
     private bool TryGetGroundY(Vector3 position, out float result)
     {
@@ -711,6 +732,7 @@ public class CustomerAI : MonoBehaviour
             groundProbeDistance, ~0, QueryTriggerInteraction.Ignore);
 
         float best = float.NegativeInfinity;
+        float bestPreferred = float.NegativeInfinity;
 
         foreach (RaycastHit hit in hits)
         {
@@ -719,16 +741,26 @@ public class CustomerAI : MonoBehaviour
 
             float hitY = hit.point.y;
             if (hasGroundY && hitY > groundY + maxStepUp) continue;
+
             if (hitY > best) best = hitY;
+
+            if (preferredGroundMask != 0 &&
+                (preferredGroundMask & (1 << hit.collider.gameObject.layer)) != 0 &&
+                hitY > bestPreferred)
+            {
+                bestPreferred = hitY;
+            }
         }
 
-        if (best == float.NegativeInfinity)
+        float chosen = bestPreferred > float.NegativeInfinity ? bestPreferred : best;
+
+        if (chosen == float.NegativeInfinity)
         {
             result = groundY;
             return hasGroundY;
         }
 
-        result = best;
+        result = chosen;
         return true;
     }
 

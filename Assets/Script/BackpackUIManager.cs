@@ -292,6 +292,10 @@ public class BackpackUIManager : MonoBehaviour
 
         stashButtonLabel = RuntimeUI.CreateText(buttonGo.transform, "Label", "STASH ITEM",
             26f, new Color(0.06f, 0.05f, 0.03f, 1f));
+        stashButtonLabel.enableAutoSizing = true;
+        stashButtonLabel.fontSizeMin = 12f;
+        stashButtonLabel.fontSizeMax = 26f;
+        stashButtonLabel.overflowMode = TextOverflowModes.Ellipsis;
         RectTransform labelRect = stashButtonLabel.rectTransform;
         labelRect.anchorMin = Vector2.zero;
         labelRect.anchorMax = Vector2.one;

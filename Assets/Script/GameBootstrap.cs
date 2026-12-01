@@ -110,11 +110,41 @@ public class GameBootstrap : MonoBehaviour
     }
 
     /// <summary>
+    /// Puts the scene's terrain and house floors on the dedicated Ground layer
+    /// so customers (and other ground probes) can tell walkable surfaces apart
+    /// from rocks, tables and walls.
+    /// </summary>
+    private static void EnsureGroundLayer()
+    {
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        if (groundLayer < 0) return;
+
+        Transform[] all = Object.FindObjectsByType<Transform>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        foreach (Transform item in all)
+        {
+            if (item == null || !item.gameObject.scene.IsValid()) continue;
+
+            string name = item.name;
+            bool isGround = name == "Ground" ||
+                            name.StartsWith("Ground (") ||
+                            name.StartsWith("House-Floor") ||
+                            name.StartsWith("Floor") ||
+                            name.StartsWith("Terrain");
+
+            if (isGround && item.gameObject.layer != groundLayer)
+                item.gameObject.layer = groundLayer;
+        }
+    }
+
+    /// <summary>
     /// Guarantees a baked NavMesh exists. The scene ships with one, but a
     /// runtime bake keeps customers working if the asset is ever lost or the
     /// scene is duplicated.
     /// </summary>
-    private static void EnsureNavMesh()    {
+    private static void EnsureNavMesh()
+    {
         Unity.AI.Navigation.NavMeshSurface surface =
             Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>(
                 FindObjectsInactive.Include);
