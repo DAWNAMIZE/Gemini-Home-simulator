@@ -16,6 +16,8 @@ public class StoveSnapPoint : MonoBehaviour, IInteractable
 
     public void Interact()
     {
+        ValidatePotReference();
+
         // Wood has priority: feeding the oven should never try to place a pot.
         OvenFuel fuel = GetComponentInParent<OvenFuel>();
         if (fuel != null && fuel.TryInsertHeldWood()) return;
@@ -29,6 +31,9 @@ public class StoveSnapPoint : MonoBehaviour, IInteractable
 
                 if (heldItem.CompareTag("Holdable"))
                 {
+                    PortablePot heldPot = heldItem.GetComponentInParent<PortablePot>();
+                    if (heldPot != null) heldPot.RestoreHeldPose();
+
                     currentPotOnStove = heldItem;
                     currentPotOnStove.transform.SetParent(potSnapPosition);
                     currentPotOnStove.transform.localPosition = Vector3.zero;
@@ -51,8 +56,25 @@ public class StoveSnapPoint : MonoBehaviour, IInteractable
         }
     }
 
+    /// <summary>
+    /// Drops a stale pot reference if the pot was picked up or moved away
+    /// without going through this stove.
+    /// </summary>
+    private void ValidatePotReference()
+    {
+        if (currentPotOnStove == null) return;
+
+        if (potSnapPosition == null ||
+            currentPotOnStove.transform.parent != potSnapPosition)
+        {
+            currentPotOnStove = null;
+        }
+    }
+
     private void OnTriggerEnter(Collider other)
     {
+        ValidatePotReference();
+
         // 1. THIS TELLS US IF PHYSICS IS WORKING
         Debug.Log("TRIGGER BUMP: Something touched the oven trigger -> " + other.name + " (Tag: " + other.tag + ")");
 

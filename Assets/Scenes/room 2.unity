@@ -42102,6 +42102,9 @@ MonoBehaviour:
   iconPadding: 12
   showSlotNumbers: 1
   showInitialsWhenNoIcon: 1
+  buildRuntimeHotbar: 1
+  hotbarPanelColor: {r: 0.04, g: 0.05, b: 0.07, a: 0.78}
+  stashButtonColor: {r: 1, g: 0.78, b: 0.25, a: 1}
 --- !u!114 &773190237
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,15 +36,149 @@ public class PortablePot : MonoBehaviour, IInteractable
     [Tooltip("Drag the empty GameObject where the plate should appear")]
     public Transform finishedDishSpawnPoint; // THE FIX: This variable is now correctly declared!
 
+    [Header("Held Pose")]
+    [Tooltip("Where the pot sits relative to the player's HoldPosition.")]
+    public Vector3 heldLocalPosition = new Vector3(0f, 0.06f, 0.2f);
+    public Vector3 heldLocalEuler = new Vector3(0f, 180f, 0f);
+    [Tooltip("Largest pot dimension while held, in metres.")]
+    public float heldMaxSize = 0.45f;
+
+    private Vector3 originalLocalScale;
+    private bool heldScaleCaptured;
+
+    private bool pickupMetricsCaptured;
+    private Vector3 pickupLocalCenter;
+    private float pickupLargestWorldSize;
+
+    private MeshRenderer dynamicRenderer;
+    private Mesh dynamicMesh;
+
     public enum CookingState { Empty, Cooking, Cooked }
 
     void Start()
     {
         ResolveVisuals();
+        BuildDynamicVisual();
 
         if (potUICanvas != null) potUICanvas.SetActive(false);
         SetSmokeActive(false);
         if (foodMesh != null) foodMesh.enabled = false;
+    }
+
+    /// <summary>
+    /// The pot model is part of a static batch, so its renderer stays at the
+    /// position where the scene was batched and cannot follow the hand. Pull
+    /// the pot's submesh out of the combined mesh into a normal renderer that
+    /// can move, then hide the static one.
+    /// </summary>
+    private void BuildDynamicVisual()
+    {
+        if (dynamicRenderer != null) return;
+
+        MeshRenderer source = null;
+        MeshFilter sourceFilter = null;
+
+        MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>(true);
+        foreach (MeshRenderer renderer in renderers)
+        {
+            if (renderer == null || !renderer.enabled) continue;
+            if (!renderer.isPartOfStaticBatch) continue;
+
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) continue;
+
+            source = renderer;
+            sourceFilter = filter;
+            break;
+        }
+
+        if (source == null || sourceFilter == null) return;
+
+        Mesh combined = sourceFilter.sharedMesh;
+        int submesh = source.subMeshStartIndex;
+        if (submesh < 0 || submesh >= combined.subMeshCount) return;
+
+        try
+        {
+            int[] indices = combined.GetIndices(submesh);
+            if (indices == null || indices.Length == 0) return;
+
+            Vector3[] vertices = combined.vertices;
+            Vector3[] normals = combined.normals;
+            Vector2[] uvs = combined.uv;
+
+            Matrix4x4 worldToLocal = transform.worldToLocalMatrix;
+            Matrix4x4 normalMatrix = worldToLocal.inverse.transpose;
+
+            Dictionary<int, int> remap = new Dictionary<int, int>(indices.Length);
+            List<Vector3> newVertices = new List<Vector3>(indices.Length);
+            List<Vector3> newNormals = new List<Vector3>(indices.Length);
+            List<Vector2> newUVs = new List<Vector2>(indices.Length);
+            List<int> newIndices = new List<int>(indices.Length);
+
+            for (int i = 0; i < indices.Length; i++)
+            {
+                int vertexIndex = indices[i];
+                int mapped;
+
+                if (!remap.TryGetValue(vertexIndex, out mapped))
+                {
+                    mapped = newVertices.Count;
+                    remap[vertexIndex] = mapped;
+
+                    newVertices.Add(worldToLocal.MultiplyPoint3x4(vertices[vertexIndex]));
+
+                    if (normals != null && normals.Length == vertices.Length)
+                    {
+                        newNormals.Add(normalMatrix.MultiplyVector(normals[vertexIndex]).normalized);
+                    }
+
+                    if (uvs != null && uvs.Length == vertices.Length)
+                        newUVs.Add(uvs[vertexIndex]);
+                }
+
+                newIndices.Add(mapped);
+            }
+
+            dynamicMesh = new Mesh();
+            dynamicMesh.name = "PotDynamic";
+            dynamicMesh.SetVertices(newVertices);
+
+            if (newNormals.Count == newVertices.Count)
+                dynamicMesh.SetNormals(newNormals);
+
+            if (newUVs.Count == newVertices.Count)
+                dynamicMesh.SetUVs(0, newUVs);
+
+            dynamicMesh.SetTriangles(newIndices, 0);
+            dynamicMesh.RecalculateBounds();
+
+            if (newNormals.Count != newVertices.Count)
+                dynamicMesh.RecalculateNormals();
+
+            GameObject visual = new GameObject("DynamicPotVisual");
+            visual.transform.SetParent(transform, false);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+
+            MeshFilter filter = visual.AddComponent<MeshFilter>();
+            filter.sharedMesh = dynamicMesh;
+
+            dynamicRenderer = visual.AddComponent<MeshRenderer>();
+            dynamicRenderer.sharedMaterial = source.sharedMaterial;
+            dynamicRenderer.shadowCastingMode = source.shadowCastingMode;
+            dynamicRenderer.receiveShadows = source.receiveShadows;
+            dynamicRenderer.lightProbeUsage = source.lightProbeUsage;
+            dynamicRenderer.reflectionProbeUsage = source.reflectionProbeUsage;
+
+            source.enabled = false;
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning("PortablePot: could not build a movable pot visual: " +
+                             exception.Message);
+        }
     }
 
     /// <summary>
@@ -103,6 +238,143 @@ public class PortablePot : MonoBehaviour, IInteractable
         }
 
         return null;
+    }
+
+    // ------------------------------------------------------------------
+    // HELD POSE
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// The stove can live on a different object than the pot's snap point, so
+    /// searching parents is not enough. Clear any stove that still believes
+    /// this pot is sitting on it.
+    /// </summary>
+    private void ClearStoveReference()
+    {
+        StoveSnapPoint[] stoves = Object.FindObjectsByType<StoveSnapPoint>(
+            FindObjectsInactive.Include);
+
+        foreach (StoveSnapPoint stove in stoves)
+        {
+            if (stove != null && stove.currentPotOnStove == gameObject)
+                stove.currentPotOnStove = null;
+        }
+    }
+
+    /// <summary>
+    /// Captures the pot's size and visual centre while it is still standing in
+    /// the world. Renderer bounds are reliable at this point; reading them
+    /// after reparenting can return a stale frame and throw the pot away from
+    /// the camera.
+    /// </summary>
+    public void CapturePickupMetrics()
+    {
+        CaptureHeldScale();
+        BuildDynamicVisual();
+        ClearStoveReference();
+
+        pickupMetricsCaptured = false;
+
+        if (!TryGetWorldRendererBounds(out Bounds worldBounds)) return;
+
+        float largest = Mathf.Max(worldBounds.size.x,
+            Mathf.Max(worldBounds.size.y, worldBounds.size.z));
+        if (largest <= 0.0001f) return;
+
+        pickupLargestWorldSize = largest;
+        pickupLocalCenter = transform.InverseTransformPoint(worldBounds.center);
+        pickupMetricsCaptured = true;
+    }
+
+    /// <summary>
+    /// Parents the pot into the player's hand at a readable size and keeps its
+    /// visual centre in front of the camera. The original scale is restored
+    /// before the pot is placed back on the stove or dropped.
+    /// </summary>
+    public void ApplyHeldPose()
+    {
+        CaptureHeldScale();
+
+        Quaternion rotation = Quaternion.Euler(heldLocalEuler);
+        transform.localPosition = Vector3.zero;
+        transform.localRotation = rotation;
+        transform.localScale = originalLocalScale;
+
+        if (!pickupMetricsCaptured)
+        {
+            transform.localPosition = heldLocalPosition;
+            return;
+        }
+
+        if (heldMaxSize > 0.01f && pickupLargestWorldSize > 0.0001f)
+        {
+            float factor = Mathf.Clamp(
+                heldMaxSize / pickupLargestWorldSize, 0.0001f, 20f);
+            transform.localScale = originalLocalScale * factor;
+        }
+
+        Vector3 scaledCenter = Vector3.Scale(pickupLocalCenter, transform.localScale);
+        transform.localPosition = heldLocalPosition - rotation * scaledCenter;
+    }
+
+    public void RestoreHeldPose()
+    {
+        if (heldScaleCaptured) transform.localScale = originalLocalScale;
+    }
+
+    private void CaptureHeldScale()
+    {
+        if (heldScaleCaptured) return;
+        originalLocalScale = transform.localScale;
+        heldScaleCaptured = true;
+    }
+
+    private bool TryGetWorldRendererBounds(out Bounds bounds)
+    {
+        if (dynamicMesh != null)
+        {
+            Bounds local = dynamicMesh.bounds;
+            Matrix4x4 matrix = transform.localToWorldMatrix;
+            Vector3 center = matrix.MultiplyPoint3x4(local.center);
+            Vector3 extents = local.extents;
+            Vector3 axisX = matrix.MultiplyVector(new Vector3(extents.x, 0f, 0f));
+            Vector3 axisY = matrix.MultiplyVector(new Vector3(0f, extents.y, 0f));
+            Vector3 axisZ = matrix.MultiplyVector(new Vector3(0f, 0f, extents.z));
+
+            bounds = new Bounds(center, Vector3.zero);
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = center
+                    + ((i & 1) == 0 ? axisX : -axisX)
+                    + ((i & 2) == 0 ? axisY : -axisY)
+                    + ((i & 4) == 0 ? axisZ : -axisZ);
+                bounds.Encapsulate(corner);
+            }
+
+            return true;
+        }
+
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        bounds = new Bounds(transform.position, Vector3.zero);
+        bool found = false;
+
+        foreach (Renderer renderer in renderers)
+        {
+            if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                continue;
+
+            if (!found)
+            {
+                bounds = renderer.bounds;
+                found = true;
+            }
+            else
+            {
+                bounds.Encapsulate(renderer.bounds);
+            }
+        }
+
+        return found;
     }
 
     private void SetSmokeActive(bool active)
@@ -362,7 +634,9 @@ public class PortablePot : MonoBehaviour, IInteractable
             PlayerInventory.instance.IsHandEmpty &&
             state == CookingState.Empty)
         {
-            PlayerInventory.instance.HoldPhysicalItem(this.gameObject);
+            // CapturePickupMetrics clears the stove reference before the pot
+            // is reparented into the hand.
+            PlayerInventory.instance.TryHoldPhysicalItem(gameObject);
         }
     }
 }

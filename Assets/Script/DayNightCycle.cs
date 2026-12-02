@@ -41,7 +41,13 @@ public class DayNightCycle : MonoBehaviour
             sunLight.transform.localRotation = Quaternion.Euler((timeOfDay * 360f) - 90f, 170f, 0f);
             
             if (sunIntensity != null)
-                sunLight.intensity = sunIntensity.Evaluate(timeOfDay);
+            {
+                // Rain dims the sun so wet weather reads as overcast.
+                float weather = RainController.instance != null
+                    ? RainController.instance.SunIntensityMultiplier
+                    : 1f;
+                sunLight.intensity = sunIntensity.Evaluate(timeOfDay) * weather;
+            }
         }
         else
         {

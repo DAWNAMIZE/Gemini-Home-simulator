@@ -487,9 +487,17 @@ MonoBehaviour:
   state: 0
   foodMesh: {fileID: 0}
   steamParticles: {fileID: 0}
+  placedSound: {fileID: 0}
+  cookingLoopSound: {fileID: 0}
+  foodReadySound: {fileID: 0}
+  audioVolume: 1
+  audioSource: {fileID: 0}
   potUICanvas: {fileID: 7687610993245903033}
   cookingProgressBar: {fileID: 5939854116039264410}
   finishedDishSpawnPoint: {fileID: 0}
+  heldLocalPosition: {x: 0, y: 0.06, z: 0.2}
+  heldLocalEuler: {x: 0, y: 180, z: 0}
+  heldMaxSize: 0.45
 --- !u!1 &7687610993245903033
 GameObject:
   m_ObjectHideFlags: 0

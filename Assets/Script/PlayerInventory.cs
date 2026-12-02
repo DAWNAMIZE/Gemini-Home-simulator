@@ -545,6 +545,8 @@ public class PlayerInventory : MonoBehaviour
             return false;
         }
 
+        if (!physicalObject.activeSelf) physicalObject.SetActive(true);
+
         currentlyHeldModel = physicalObject;
         selectedSlotIndex = -1;
         heldModelIsTemporary = false;
@@ -747,6 +749,12 @@ public class PlayerInventory : MonoBehaviour
 
         if (playerHand != null)
         {
+            PortablePot pot = held.GetComponentInParent<PortablePot>();
+
+            // Capture the pot's world bounds while it is still standing in the
+            // scene; reparenting can leave Renderer.bounds stale for a frame.
+            if (pot != null) pot.CapturePickupMetrics();
+
             held.transform.SetParent(playerHand, false);
 
             FoodDish food = held.GetComponentInParent<FoodDish>();
@@ -760,6 +768,10 @@ public class PlayerInventory : MonoBehaviour
             else if (weapon != null)
             {
                 weapon.ApplyHeldPose();
+            }
+            else if (pot != null)
+            {
+                pot.ApplyHeldPose();
             }
             else if (pose != null)
             {
@@ -806,6 +818,13 @@ public class PlayerInventory : MonoBehaviour
         if (weapon != null)
         {
             weapon.RestoreOriginalPose();
+            return;
+        }
+
+        PortablePot pot = held.GetComponentInParent<PortablePot>();
+        if (pot != null)
+        {
+            pot.RestoreHeldPose();
             return;
         }
 
