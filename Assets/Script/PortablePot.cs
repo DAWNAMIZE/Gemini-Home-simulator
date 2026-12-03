@@ -58,7 +58,10 @@ public class PortablePot : MonoBehaviour, IInteractable
     void Start()
     {
         ResolveVisuals();
-        BuildDynamicVisual();
+
+        // BuildDynamicVisual is deferred until pickup: static batching has not
+        // finished combining meshes yet during Start, and the combined mesh is
+        // not readable. CapturePickupMetrics calls it once the scene is live.
 
         if (potUICanvas != null) potUICanvas.SetActive(false);
         SetSmokeActive(false);
@@ -75,24 +78,17 @@ public class PortablePot : MonoBehaviour, IInteractable
     {
         if (dynamicRenderer != null) return;
 
-        MeshRenderer source = null;
-        MeshFilter sourceFilter = null;
-
-        MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>(true);
-        foreach (MeshRenderer renderer in renderers)
-        {
-            if (renderer == null || !renderer.enabled) continue;
-            if (!renderer.isPartOfStaticBatch) continue;
-
-            MeshFilter filter = renderer.GetComponent<MeshFilter>();
-            if (filter == null || filter.sharedMesh == null) continue;
-
-            source = renderer;
-            sourceFilter = filter;
-            break;
-        }
-
+        MeshRenderer source = FindPotSource(out MeshFilter sourceFilter);
         if (source == null || sourceFilter == null) return;
+
+        // If static batching has not run yet, the pot still owns a normal,
+        // readable mesh. Copy it immediately and hide the original so a late
+        // static batch can never leave a pot behind on the table.
+        if (!source.isPartOfStaticBatch)
+        {
+            BuildCopyVisual(source, sourceFilter);
+            return;
+        }
 
         Mesh combined = sourceFilter.sharedMesh;
         int submesh = source.subMeshStartIndex;
@@ -166,11 +162,7 @@ public class PortablePot : MonoBehaviour, IInteractable
             filter.sharedMesh = dynamicMesh;
 
             dynamicRenderer = visual.AddComponent<MeshRenderer>();
-            dynamicRenderer.sharedMaterial = source.sharedMaterial;
-            dynamicRenderer.shadowCastingMode = source.shadowCastingMode;
-            dynamicRenderer.receiveShadows = source.receiveShadows;
-            dynamicRenderer.lightProbeUsage = source.lightProbeUsage;
-            dynamicRenderer.reflectionProbeUsage = source.reflectionProbeUsage;
+            CopyRendererSettings(source, dynamicRenderer);
 
             source.enabled = false;
         }
@@ -179,6 +171,91 @@ public class PortablePot : MonoBehaviour, IInteractable
             Debug.LogWarning("PortablePot: could not build a movable pot visual: " +
                              exception.Message);
         }
+    }
+
+    /// <summary>
+    /// Prefers the renderer that already belongs to the scene's static batch.
+    /// If batching has not happened yet, falls back to the largest enabled pot
+    /// mesh so a small decoration can never be mistaken for the pot body.
+    /// </summary>
+    private MeshRenderer FindPotSource(out MeshFilter sourceFilter)
+    {
+        MeshRenderer fallback = null;
+        MeshFilter fallbackFilter = null;
+        float fallbackVolume = -1f;
+
+        MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>(true);
+        foreach (MeshRenderer renderer in renderers)
+        {
+            if (renderer == null || !renderer.enabled) continue;
+            if (foodMesh != null && renderer == foodMesh) continue;
+
+            string n = renderer.gameObject.name.ToLowerInvariant();
+            if (n.Contains("liquid") || n.Contains("food") || n.Contains("soup"))
+                continue;
+
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) continue;
+
+            if (renderer.isPartOfStaticBatch)
+            {
+                sourceFilter = filter;
+                return renderer;
+            }
+
+            Bounds meshBounds = filter.sharedMesh.bounds;
+            float volume = meshBounds.size.x * meshBounds.size.y * meshBounds.size.z;
+            if (volume > fallbackVolume)
+            {
+                fallbackVolume = volume;
+                fallback = renderer;
+                fallbackFilter = filter;
+            }
+        }
+
+        sourceFilter = fallbackFilter;
+        return fallback;
+    }
+
+    /// <summary>
+    /// Duplicates an ordinary (not yet batched) pot renderer. The copy keeps
+    /// the source's local transform and material so it can follow the hand
+    /// while the original renderer is switched off.
+    /// </summary>
+    private void BuildCopyVisual(MeshRenderer source, MeshFilter sourceFilter)
+    {
+        GameObject visual = new GameObject("DynamicPotVisual");
+
+        if (source.transform == transform)
+        {
+            visual.transform.SetParent(transform, false);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+        }
+        else
+        {
+            visual.transform.SetParent(source.transform.parent, false);
+            visual.transform.localPosition = source.transform.localPosition;
+            visual.transform.localRotation = source.transform.localRotation;
+            visual.transform.localScale = source.transform.localScale;
+        }
+
+        MeshFilter filter = visual.AddComponent<MeshFilter>();
+        filter.sharedMesh = sourceFilter.sharedMesh;
+
+        dynamicRenderer = visual.AddComponent<MeshRenderer>();
+        CopyRendererSettings(source, dynamicRenderer);
+        source.enabled = false;
+    }
+
+    private static void CopyRendererSettings(MeshRenderer source, MeshRenderer target)
+    {
+        target.sharedMaterials = source.sharedMaterials;
+        target.shadowCastingMode = source.shadowCastingMode;
+        target.receiveShadows = source.receiveShadows;
+        target.lightProbeUsage = source.lightProbeUsage;
+        target.reflectionProbeUsage = source.reflectionProbeUsage;
     }
 
     /// <summary>

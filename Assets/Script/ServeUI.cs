@@ -23,6 +23,13 @@ public class ServeUI : MonoBehaviour
     private CustomerTray currentTray;
     private bool built;
 
+    /// <summary>
+    /// True while the serving prompt is on screen. The interact button hides
+    /// during this time so the two right-side controls cannot overlap.
+    /// </summary>
+    public bool IsShowing =>
+        canvas != null && canvas.gameObject.activeSelf && currentTray != null;
+
     void Awake()
     {
         if (instance == null) instance = this;

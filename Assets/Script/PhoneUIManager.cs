@@ -127,6 +127,7 @@ public class PhoneUIManager : MonoBehaviour
         EnsureDropButton();
         EnsureVitalsBars();
         EnsureHudVitals();
+        WaterBottleUI.GetOrCreate(mobileHUD);
         EnsureTaskSection(false);
         HideTaskSection();
 
@@ -1130,7 +1131,8 @@ public class PhoneUIManager : MonoBehaviour
     {
         if (tutorialPanel != null) tutorialPanel.SetActive(false);
         if (mobileHUD != null) mobileHUD.SetActive(true);
-        if (interactButton != null) interactButton.SetActive(true); 
+        // PlayerInteract owns the interact button visibility so it only shows
+        // when the player is actually aiming at something usable.
         Time.timeScale = 1f; 
     }
 }

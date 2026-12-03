@@ -9,6 +9,9 @@ public class PlayerInteract : MonoBehaviour
     public MobileInputManager inputManager;
     public Camera cam;
 
+    private bool interactButtonVisible;
+    private bool interactButtonInitialized;
+
     void Start()
     {
         if (cam == null)
@@ -20,6 +23,8 @@ public class PlayerInteract : MonoBehaviour
 
     void Update()
     {
+        UpdateInteractButtonVisibility();
+
         if (inputManager != null && inputManager.InteractPressed)
         {
             if (cam == null) return;
@@ -55,6 +60,44 @@ public class PlayerInteract : MonoBehaviour
             {
                 Debug.Log("Raycast found nothing.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Keeps the mobile Interact button out of the way unless the camera is
+    /// actually pointing at something the player can use. Serving has its own
+    /// button, so the two controls never stack on the right side.
+    /// </summary>
+    private void UpdateInteractButtonVisibility()
+    {
+        PhoneUIManager ui = PhoneUIManager.instance;
+        if (ui == null) return;
+
+        bool visible = false;
+
+        if (ServeUI.instance == null || !ServeUI.instance.IsShowing)
+        {
+            if (cam == null) cam = GetComponentInChildren<Camera>();
+
+            if (cam != null)
+            {
+                Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+
+                if (Physics.Raycast(ray, out RaycastHit hit, interactRange))
+                {
+                    visible =
+                        hit.collider.GetComponentInParent<OvenFuel>() != null ||
+                        hit.collider.GetComponentInParent<Door>() != null ||
+                        hit.collider.GetComponentInParent<IInteractable>() != null;
+                }
+            }
+        }
+
+        if (!interactButtonInitialized || interactButtonVisible != visible)
+        {
+            interactButtonInitialized = true;
+            interactButtonVisible = visible;
+            ui.ShowInteractButton(visible);
         }
     }
 
