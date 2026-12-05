@@ -204,13 +204,15 @@ public class MobilePlayerController : MonoBehaviour
 
         // Weapons are equipped by their own pickup component; treating them as
         // generic holdables would immediately report "hands are full".
+        // Interactables such as the pot and cooked dishes already put
+        // themselves in the hand, so only run the generic hold for objects
+        // that did not claim the hand during Interact().
         if (interactedObject.CompareTag("Holdable") &&
-            interactedObject.GetComponent<WeaponPickup>() == null)
+            interactedObject.GetComponent<WeaponPickup>() == null &&
+            PlayerInventory.instance != null &&
+            PlayerInventory.instance.currentlyHeldModel != interactedObject)
         {
-            if (PlayerInventory.instance != null)
-            {
-                PlayerInventory.instance.HoldPhysicalItem(interactedObject);
-            }
+            PlayerInventory.instance.HoldPhysicalItem(interactedObject);
             Debug.Log("Physically holding the item: " + interactedObject.name);
         }
     }

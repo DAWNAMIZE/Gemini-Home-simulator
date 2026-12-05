@@ -79,6 +79,17 @@ public class MoneyManager : MonoBehaviour
                   " | balance $" + money);
     }
 
+    /// <summary>
+    /// Replaces the current balance, for example when a save is loaded.
+    /// </summary>
+    public void SetMoney(int amount, bool notify = true)
+    {
+        money = Mathf.Max(0, amount);
+        RefreshHUD();
+
+        if (notify) MoneyChanged?.Invoke(money);
+    }
+
     public bool TrySpend(int amount)
     {
         if (amount <= 0) return true;

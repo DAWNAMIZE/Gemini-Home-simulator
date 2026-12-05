@@ -7,9 +7,12 @@ using UnityEngine.SceneManagement;
 [Serializable]
 public class SaveData
 {
-    public int version = 1;
+    public int version = 2;
     public string sceneName;
     public string savedAtUtc;
+
+    public bool hasMoney;
+    public int money;
 
     public float health;
     public float hunger;
@@ -82,6 +85,15 @@ public static class SaveGameManager
         data.sceneName = SceneManager.GetActiveScene().name;
         data.savedAtUtc = DateTime.UtcNow.ToString("o");
         data.pistolAmmo = WeaponInstance.PistolAmmo;
+
+        MoneyManager wallet = MoneyManager.instance;
+        if (wallet == null)
+            wallet = UnityEngine.Object.FindFirstObjectByType<MoneyManager>();
+        if (wallet != null)
+        {
+            data.hasMoney = true;
+            data.money = wallet.money;
+        }
 
         PlayerVitals vitals = PlayerVitals.instance;
         if (vitals == null) vitals = UnityEngine.Object.FindFirstObjectByType<PlayerVitals>();
@@ -191,6 +203,11 @@ public static class SaveGameManager
                 if (controller != null) controller.enabled = true;
             }
         }
+
+        // Older saves have no wallet data, so they keep the current starting
+        // balance instead of being reset to zero.
+        if (data.hasMoney)
+            MoneyManager.GetOrCreate().SetMoney(data.money);
 
         DayNightCycle clock = DayNightCycle.instance;
         if (clock == null) clock = UnityEngine.Object.FindFirstObjectByType<DayNightCycle>();

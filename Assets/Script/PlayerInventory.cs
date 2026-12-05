@@ -23,6 +23,11 @@ public class PlayerInventory : MonoBehaviour
     public GameObject currentlyHeldModel;
 
     private bool heldModelIsTemporary;
+    private bool handAnchored;
+
+    // Readable first-person offset from the eye. The scene's HoldPosition
+    // marker is authored near the player's feet, which hides carried props.
+    private static readonly Vector3 CameraHandOffset = new Vector3(0.24f, -0.18f, 0.62f);
 
     public bool IsHandEmpty => currentlyHeldModel == null;
     public bool HasItemInHand => currentlyHeldModel != null;
@@ -100,6 +105,30 @@ public class PlayerInventory : MonoBehaviour
 
         if (playerHand == null && Camera.main != null)
             playerHand = Camera.main.transform;
+
+        AnchorHandToCamera();
+    }
+
+    /// <summary>
+    /// The scene's HoldPosition marker sits well below the eye line, so held
+    /// props end up near the player's feet and out of view. Anchor it to the
+    /// camera at a readable offset so pots, dishes and tools stay visible
+    /// while they are carried.
+    /// </summary>
+    private void AnchorHandToCamera()
+    {
+        if (handAnchored || playerHand == null) return;
+
+        Camera viewCamera = Camera.main;
+        if (viewCamera == null) return;
+
+        Transform cameraTransform = viewCamera.transform;
+        if (playerHand == cameraTransform) return;
+
+        playerHand.SetParent(cameraTransform, false);
+        playerHand.localPosition = CameraHandOffset;
+        playerHand.localRotation = Quaternion.identity;
+        handAnchored = true;
     }
 
     public void LearnRecipe(Recipe newRecipe)
@@ -273,6 +302,17 @@ public class PlayerInventory : MonoBehaviour
 
         GameObject item = backpackItems[index];
         if (item == null) return;
+
+        // Raw ingredients are cooking supplies. They stay in the backpack and
+        // are consumed by the cooking UI; they should never become a held prop.
+        ItemDetails details = item.GetComponent<ItemDetails>();
+        if (details == null) details = item.GetComponentInChildren<ItemDetails>(true);
+        if (details != null &&
+            string.Equals(details.category, "Ingredient", System.StringComparison.OrdinalIgnoreCase))
+        {
+            ToastUI.Show("Ingredients stay in the backpack.");
+            return;
+        }
 
         if (currentlyHeldModel != null)
         {
