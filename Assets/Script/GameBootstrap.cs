@@ -50,6 +50,7 @@ public class GameBootstrap : MonoBehaviour
 
         RuntimeUI.EnsureEventSystem();
         EnsureGroundLayer();
+        EnsureWallLayer();
 
         CustomerTray.AttachToSceneTrays();
         DishSpawnManager spawnManager = DishSpawnManager.GetOrCreate();
@@ -136,6 +137,56 @@ public class GameBootstrap : MonoBehaviour
 
             if (isGround && item.gameObject.layer != groundLayer)
                 item.gameObject.layer = groundLayer;
+        }
+    }
+
+    /// <summary>
+    /// Puts fences and wall panels on the dedicated Wall layer. Doors stay on
+    /// their authored layer so the interact raycast keeps seeing them, while
+    /// customers can ignore wall tops when probing for walkable ground.
+    /// </summary>
+    private static void EnsureWallLayer()
+    {
+        int wallLayer = LayerMask.NameToLayer("Wall");
+        if (wallLayer < 0) return;
+
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        HashSet<Transform> roots = new HashSet<Transform>();
+
+        Transform[] all = Object.FindObjectsByType<Transform>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        foreach (Transform item in all)
+        {
+            if (item == null || !item.gameObject.scene.IsValid()) continue;
+
+            string name = item.name;
+            if (name.IndexOf("wall", System.StringComparison.OrdinalIgnoreCase) < 0 &&
+                name.IndexOf("fence", System.StringComparison.OrdinalIgnoreCase) < 0)
+                continue;
+
+            roots.Add(item);
+        }
+
+        foreach (Transform root in roots)
+        {
+            if (root == null) continue;
+
+            foreach (Transform part in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (part == null) continue;
+
+                // Doors are interactable props, not wall geometry.
+                if (part.GetComponent<Door>() != null) continue;
+                if (part.GetComponentInParent<Door>() != null) continue;
+
+                // Never let a fence child that doubles as a floor lose its
+                // Ground layer.
+                if (groundLayer >= 0 && part.gameObject.layer == groundLayer) continue;
+
+                if (part.gameObject.layer != wallLayer)
+                    part.gameObject.layer = wallLayer;
+            }
         }
     }
 

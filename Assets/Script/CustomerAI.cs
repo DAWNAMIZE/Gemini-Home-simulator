@@ -32,6 +32,12 @@ public class CustomerAI : MonoBehaviour
     [Tooltip("Layers treated as walkable ground. Leave empty to prefer the project's 'Ground' layer, then fall back to any collider.")]
     public LayerMask groundLayers;
 
+    [Header("Door Access")]
+    [Tooltip("How close the customer must stand to the doorway before waiting for it to open.")]
+    public float doorApproachDistance = 0.7f;
+    [Tooltip("How close the customer must get to the far side of an open doorway before continuing.")]
+    public float doorPassDistance = 0.8f;
+
     [Header("Order")]
     public string requestedDish = "";
     public float eatDuration = 9f;
@@ -74,6 +80,12 @@ public class CustomerAI : MonoBehaviour
     private Vector3 navSeatPoint;
     private Vector3 navEntryPoint;
     private int preferredGroundMask;
+    private int wallMask;
+
+    private Door entryDoor;
+    private bool doorCleared;
+    private Vector3 doorApproachPoint;
+    private Vector3 doorExitPoint;
 
     void Awake()
     {
@@ -98,6 +110,9 @@ public class CustomerAI : MonoBehaviour
 
         int groundLayer = LayerMask.NameToLayer("Ground");
         preferredGroundMask = groundLayer >= 0 ? 1 << groundLayer : 0;
+
+        int wallLayer = LayerMask.NameToLayer("Wall");
+        wallMask = wallLayer >= 0 ? 1 << wallLayer : 0;
     }
 
     void OnDestroy()
@@ -138,6 +153,7 @@ public class CustomerAI : MonoBehaviour
         seatedRotation = CalculateSeatedRotation();
 
         PrepareNavMesh(start);
+        PrepareDoorAccess(start);
 
         if (bubble == null) bubble = CustomerOrderBubble.Attach(transform);
         if (bubble != null) bubble.ShowOrder(requestedDish);
@@ -193,6 +209,11 @@ public class CustomerAI : MonoBehaviour
         }
 
         enteringTimer += Time.deltaTime;
+
+        // The entrance door owns the movement until the customer is through
+        // it. A closed door means waiting outside, not clipping through the
+        // fence.
+        if (UpdateDoorTransit(moveSpeed)) return;
 
         if (navReady)
         {
@@ -340,6 +361,11 @@ public class CustomerAI : MonoBehaviour
     {
         leaveTimer += Time.deltaTime;
 
+        // The same doorway gates the way out: if the player closed it while
+        // the customer was eating, the customer waits inside instead of
+        // walking through the fence.
+        if (UpdateDoorTransit(leaveSpeed)) return;
+
         if (usingAgent)
         {
             if (agent == null || !agent.enabled || !agent.isOnNavMesh)
@@ -462,7 +488,17 @@ public class CustomerAI : MonoBehaviour
         // NavMesh, hand the return trip to the agent so it follows the baked
         // walkways instead of sliding through furniture.
         bool agentLeaving = false;
-        if (navReady && agent != null && TryWarpAgent(navSeatPoint))
+
+        if (entryDoor != null)
+        {
+            // Keep the customer on foot so it can wait at the doorway if the
+            // door was closed again while it was eating.
+            StopAgent();
+            doorCleared = false;
+            doorApproachPoint = entryDoor.GetApproachPoint(transform.position);
+            doorExitPoint = entryDoor.GetExitPoint(transform.position);
+        }
+        else if (navReady && agent != null && TryWarpAgent(navSeatPoint))
         {
             agent.isStopped = false;
             agent.speed = Mathf.Max(0.2f, leaveSpeed);
@@ -519,6 +555,11 @@ public class CustomerAI : MonoBehaviour
 
         transform.position = next;
 
+        FaceTowards(target);
+    }
+
+    private void FaceTowards(Vector3 target)
+    {
         Vector3 direction = target - transform.position;
         direction.y = 0f;
         if (direction.sqrMagnitude > 0.0001f)
@@ -634,6 +675,62 @@ public class CustomerAI : MonoBehaviour
             BeginAgentApproach();
     }
 
+    /// <summary>
+    /// Finds the doorway that separates the customer from its seat. The
+    /// customer walks to the near side on foot and waits there until the door
+    /// is passable, then crosses to the far side.
+    /// </summary>
+    private void PrepareDoorAccess(Vector3 start)
+    {
+        entryDoor = null;
+        doorCleared = false;
+
+        if (seat == null) return;
+
+        entryDoor = Door.FindDoorBetween(start, seat.position);
+        if (entryDoor == null) return;
+
+        doorApproachPoint = entryDoor.GetApproachPoint(start);
+        doorExitPoint = entryDoor.GetExitPoint(start);
+
+        // Keep the doorway's NavMesh link in sync with the door state. It is
+        // inactive while the door is closed, so agent paths cannot sneak
+        // through the fence.
+        entryDoor.EnsureNavLink(agent != null ? agent.agentTypeID : 0);
+    }
+
+    /// <summary>
+    /// Walks the customer to the door, waits outside while it is closed, and
+    /// crosses once it is passable. Returns true while the doorway is still
+    /// controlling movement.
+    /// </summary>
+    private bool UpdateDoorTransit(float speed)
+    {
+        if (entryDoor == null || doorCleared) return false;
+
+        Vector3 here = transform.position;
+
+        if (entryDoor.Separates(here, doorApproachPoint) ||
+            HorizontalDistance(here, doorExitPoint) <= doorPassDistance)
+        {
+            doorCleared = true;
+            return false;
+        }
+
+        if (!entryDoor.IsPassable)
+        {
+            if (HorizontalDistance(here, doorApproachPoint) > doorApproachDistance)
+                MoveTowards(doorApproachPoint, speed);
+            else
+                FaceTowards(entryDoor.Center);
+
+            return true;
+        }
+
+        MoveTowards(doorExitPoint, speed);
+        return true;
+    }
+
     private bool TryWarpAgent(Vector3 point)
     {
         if (agent == null) return false;
@@ -738,6 +835,13 @@ public class CustomerAI : MonoBehaviour
         {
             if (hit.collider == null) continue;
             if (hit.collider.transform.IsChildOf(transform)) continue;
+
+            // Fence tops and door panels are vertical obstacles, never the
+            // walking surface.
+            if (wallMask != 0 &&
+                (wallMask & (1 << hit.collider.gameObject.layer)) != 0)
+                continue;
+            if (hit.collider.GetComponentInParent<Door>() != null) continue;
 
             float hitY = hit.point.y;
             if (hasGroundY && hitY > groundY + maxStepUp) continue;

@@ -21,6 +21,7 @@ TagManager:
   - SnapLayer
   - Interactable
   - Ground
+  - Wall
   - 
   - 
   - 
