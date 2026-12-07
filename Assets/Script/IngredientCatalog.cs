@@ -14,13 +14,16 @@ public static class IngredientCatalog
         public readonly int BuyPrice;
         public readonly int SellPrice;
         public readonly Color Color;
+        public readonly bool Buyable;
 
-        public Entry(string name, int buyPrice, int sellPrice, Color color)
+        public Entry(string name, int buyPrice, int sellPrice, Color color,
+            bool buyable = true)
         {
             Name = name;
             BuyPrice = buyPrice;
             SellPrice = sellPrice;
             Color = color;
+            Buyable = buyable;
         }
 
         public string Initials
@@ -50,7 +53,9 @@ public static class IngredientCatalog
         new Entry("Bitterleaf", 60, 26, new Color32(58, 125, 68, 255)),
         new Entry("Uziza", 70, 30, new Color32(76, 154, 42, 255)),
         new Entry("Utazi", 70, 30, new Color32(46, 125, 50, 255)),
-        new Entry("Ugu", 60, 26, new Color32(95, 168, 46, 255))
+        new Entry("Ugu", 60, 26, new Color32(95, 168, 46, 255)),
+        new Entry("Scrap Iron", 35, 12, new Color32(126, 92, 74, 255)),
+        new Entry("Iron Ingot", 90, 70, new Color32(176, 186, 196, 255))
     };
 
     private static readonly Dictionary<string, string> Aliases =
@@ -72,7 +77,12 @@ public static class IngredientCatalog
             { "abacha", "Abacha" },
             { "uziza", "Uziza" },
             { "utazi", "Utazi" },
-            { "ugu", "Ugu" }
+            { "ugu", "Ugu" },
+            { "scrap", "Scrap Iron" },
+            { "scrapiron", "Scrap Iron" },
+            { "iron", "Iron Ingot" },
+            { "ingot", "Iron Ingot" },
+            { "ironingot", "Iron Ingot" }
         };
 
     private static readonly Dictionary<string, GameObject> prefabCache =

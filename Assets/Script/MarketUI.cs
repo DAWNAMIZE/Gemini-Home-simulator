@@ -235,7 +235,33 @@ public class MarketUI : MonoBehaviour
                 IngredientCatalog.Entry entry = IngredientCatalog.Get(label);
                 TMP_Text count = RuntimeUI.FindComponentByName<TMP_Text>(row, "Count");
                 if (entry != null && count != null)
+                {
+                    LayoutElement layout = row.GetComponent<LayoutElement>();
+                    if (layout != null)
+                    {
+                        layout.minHeight = 36f;
+                        layout.preferredHeight = 36f;
+                    }
+
                     buyRows.Add(new BuyRow { Entry = entry, Count = count });
+                }
+            }
+
+            // The scene's authored market layout predates newer catalog
+            // entries. Add any missing buyable rows so new ingredients (such
+            // as Scrap Iron and Iron Ingot) still show up instead of being
+            // silently hidden.
+            HashSet<string> bound = new HashSet<string>();
+            foreach (BuyRow row in buyRows)
+                bound.Add(row.Entry.Name);
+
+            foreach (IngredientCatalog.Entry entry in IngredientCatalog.All)
+            {
+                if (!entry.Buyable || bound.Contains(entry.Name)) continue;
+
+                BuyRow row = CreateMarketRow(buyContainer, entry.Name,
+                    entry.BuyPrice, entry.Color, BuyAccent, true, entry);
+                if (row != null) buyRows.Add(row);
             }
         }
 
@@ -349,6 +375,8 @@ public class MarketUI : MonoBehaviour
 
         foreach (IngredientCatalog.Entry entry in IngredientCatalog.All)
         {
+            if (!entry.Buyable) continue;
+
             BuyRow row = CreateMarketRow(container, entry.Name, entry.BuyPrice,
                 entry.Color, BuyAccent, true, entry);
             if (row != null) buyRows.Add(row);
@@ -403,8 +431,8 @@ public class MarketUI : MonoBehaviour
         root.transform.SetParent(parent, false);
 
         LayoutElement layout = root.GetComponent<LayoutElement>();
-        layout.minHeight = 40f;
-        layout.preferredHeight = 40f;
+        layout.minHeight = 36f;
+        layout.preferredHeight = 36f;
         layout.flexibleHeight = 0f;
 
         Image background = root.GetComponent<Image>();

@@ -60,6 +60,7 @@ public class GameBootstrap : MonoBehaviour
         IngredientBagUI.GetOrCreate();
         GroceryUI.GetOrCreate();
         EnsureMarketMan();
+        EnsureIronPress();
         EnsureNavMesh();
         EnsureNavMeshLinks();
 
@@ -109,6 +110,91 @@ public class GameBootstrap : MonoBehaviour
 
         if (market.GetComponent<MarketMan>() == null)
             market.gameObject.AddComponent<MarketMan>();
+    }
+
+    /// <summary>
+    /// Builds the iron press near the market when the scene does not already
+    /// contain one. The machine recycles Scrap Iron into Iron Ingots.
+    /// </summary>
+    private static void EnsureIronPress()
+    {
+        if (Object.FindFirstObjectByType<IronPress>(
+                FindObjectsInactive.Include) != null)
+            return;
+
+        Vector3 position = new Vector3(88f, -1.72f, 58f);
+        if (Physics.Raycast(position + Vector3.up * 3f, Vector3.down,
+                out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore))
+            position.y = hit.point.y;
+
+        GameObject root = new GameObject("IronPress");
+        root.transform.position = position;
+        root.transform.rotation = Quaternion.identity;
+
+        CreatePart(root.transform, "Base", new Vector3(0f, 0.15f, 0f),
+            new Vector3(1.2f, 0.3f, 1.1f), new Color(0.17f, 0.18f, 0.19f));
+        CreatePart(root.transform, "Anvil", new Vector3(0f, 0.44f, 0.18f),
+            new Vector3(0.95f, 0.22f, 0.72f), new Color(0.31f, 0.32f, 0.34f));
+        CreatePart(root.transform, "Column", new Vector3(0f, 1.05f, -0.32f),
+            new Vector3(0.34f, 1.5f, 0.34f), new Color(0.22f, 0.23f, 0.25f));
+        CreatePart(root.transform, "TopBeam", new Vector3(0f, 1.78f, -0.08f),
+            new Vector3(0.95f, 0.28f, 0.68f), new Color(0.20f, 0.21f, 0.23f));
+        CreatePart(root.transform, "PressHead", new Vector3(0f, 1.42f, 0.18f),
+            new Vector3(0.62f, 0.34f, 0.55f), new Color(0.43f, 0.44f, 0.47f));
+        CreatePart(root.transform, "Hopper", new Vector3(0f, 2.02f, -0.08f),
+            new Vector3(0.72f, 0.34f, 0.62f), new Color(0.34f, 0.21f, 0.15f));
+
+        GameObject wheel = CreatePart(root.transform, "Flywheel",
+            new Vector3(0.62f, 1.15f, -0.12f),
+            new Vector3(0.42f, 0.06f, 0.42f),
+            new Color(0.36f, 0.24f, 0.17f), PrimitiveType.Cylinder);
+        wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+        CreatePart(root.transform, "Handle", new Vector3(0.78f, 1.15f, 0.10f),
+            new Vector3(0.08f, 0.08f, 0.42f), new Color(0.47f, 0.48f, 0.50f));
+        CreatePart(root.transform, "Stripe", new Vector3(0f, 0.32f, 0.56f),
+            new Vector3(1.05f, 0.08f, 0.03f), new Color(0.80f, 0.42f, 0.12f));
+
+        // The visual parts are only decoration; one root collider keeps the
+        // machine solid and gives the interaction ray a single clean target.
+        foreach (Collider child in root.GetComponentsInChildren<Collider>())
+            Object.Destroy(child);
+
+        BoxCollider box = root.AddComponent<BoxCollider>();
+        box.center = new Vector3(0.08f, 1.05f, 0f);
+        box.size = new Vector3(1.5f, 2.15f, 1.25f);
+
+        root.AddComponent<IronPress>();
+        SpawnTestScrap(root.transform);
+    }
+
+    /// <summary>
+    /// Drops a few loose Scrap Iron chunks next to the press so the recycling
+    /// loop can be tried immediately without a trip to the market.
+    /// </summary>
+    private static void SpawnTestScrap(Transform press)
+    {
+        GameObject scrapPrefab = IngredientCatalog.LoadPrefab(IronPress.ScrapIronName);
+        if (scrapPrefab == null) return;
+
+        Vector3[] offsets =
+        {
+            new Vector3(-1.15f, 0f, 0.45f),
+            new Vector3(-0.95f, 0f, 0.95f),
+            new Vector3(-1.40f, 0f, 1.05f)
+        };
+
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            Vector3 spawn = press.position + offsets[i];
+            if (Physics.Raycast(spawn + Vector3.up * 2f, Vector3.down,
+                    out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore))
+                spawn.y = hit.point.y + 0.02f;
+
+            GameObject scrap = Object.Instantiate(scrapPrefab, spawn,
+                Quaternion.Euler(0f, i * 47f, 0f));
+            scrap.name = "Test Scrap Iron " + (i + 1);
+        }
     }
 
     /// <summary>
@@ -450,9 +536,9 @@ public class GameBootstrap : MonoBehaviour
     }
 
     private static GameObject CreatePart(Transform parent, string name, Vector3 localPosition,
-        Vector3 localScale, Color color)
+        Vector3 localScale, Color color, PrimitiveType primitive = PrimitiveType.Cube)
     {
-        GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject part = GameObject.CreatePrimitive(primitive);
         part.name = name;
         part.transform.SetParent(parent, false);
         part.transform.localPosition = localPosition;
