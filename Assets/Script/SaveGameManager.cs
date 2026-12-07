@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 [Serializable]
 public class SaveData
 {
-    public int version = 2;
+    public int version = 3;
     public string sceneName;
     public string savedAtUtc;
 
@@ -124,15 +124,21 @@ public static class SaveGameManager
             List<string> weapons = new List<string>();
             List<string> items = new List<string>();
 
+            foreach (GameObject item in inventory.weaponSlots)
+            {
+                if (item == null) continue;
+                weapons.Add(inventory.GetItemIdentifier(item));
+            }
+
             foreach (GameObject item in inventory.backpackItems)
             {
                 if (item == null) continue;
 
                 string name = inventory.GetItemIdentifier(item);
-                WeaponInstance weapon = item.GetComponent<WeaponInstance>();
-                bool isWeapon = weapon != null || inventory.LooksLikeWeapon(item.name);
 
-                if (isWeapon) weapons.Add(name);
+                // Older in-memory inventories may still have a weapon here;
+                // keep it in the weapon list so the hotbar can restore it.
+                if (inventory.IsWeaponItem(item)) weapons.Add(name);
                 else items.Add(name);
             }
 
@@ -232,8 +238,16 @@ public static class SaveGameManager
 
             if (!string.IsNullOrEmpty(data.equippedWeapon))
             {
-                int index = inventory.FindSlotByItemName(data.equippedWeapon);
-                if (index >= 0) inventory.EquipSlot(index);
+                int weaponIndex = inventory.FindWeaponSlotByItemName(data.equippedWeapon);
+                if (weaponIndex >= 0)
+                {
+                    inventory.EquipWeaponSlot(weaponIndex);
+                }
+                else
+                {
+                    int index = inventory.FindSlotByItemName(data.equippedWeapon);
+                    if (index >= 0) inventory.EquipSlot(index);
+                }
             }
 
             if (BackpackUIManager.instance != null) BackpackUIManager.instance.RefreshUI();

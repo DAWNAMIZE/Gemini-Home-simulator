@@ -9,7 +9,7 @@ public class BackpackUIManager : MonoBehaviour
     public static BackpackUIManager instance;
 
     [Header("Hotbar Slots")]
-    [Tooltip("The Image on each of the four hotbar slots. These four slots are styled at runtime.")]
+    [Tooltip("The Image on each of the four weapon hotbar slots. These slots only show weapons.")]
     public Image[] slotIcons = new Image[4];
 
     [Header("Custom Icons (Optional)")]
@@ -451,8 +451,8 @@ public class BackpackUIManager : MonoBehaviour
         for (int i = 0; i < VisibleSlotCount; i++)
         {
             GameObject item = null;
-            if (inventory != null && i < inventory.backpackItems.Count)
-                item = inventory.backpackItems[i];
+            if (inventory != null && i < inventory.weaponSlots.Count)
+                item = inventory.weaponSlots[i];
             lastItems[i] = item;
 
             if (!slotVisuals.TryGetValue(i, out SlotVisual visual) || visual == null)
@@ -522,7 +522,7 @@ public class BackpackUIManager : MonoBehaviour
     private void RefreshSelectionHighlight(bool force = false)
     {
         int selected = PlayerInventory.instance != null
-            ? PlayerInventory.instance.selectedSlotIndex
+            ? PlayerInventory.instance.selectedWeaponSlotIndex
             : -1;
 
         if (!force && selected == lastSelectedSlot) return;
@@ -622,8 +622,8 @@ public class BackpackUIManager : MonoBehaviour
         for (int i = 0; i < VisibleSlotCount; i++)
         {
             GameObject item = null;
-            if (i < inventory.backpackItems.Count)
-                item = inventory.backpackItems[i];
+            if (i < inventory.weaponSlots.Count)
+                item = inventory.weaponSlots[i];
 
             if (lastItems[i] != item) return true;
         }

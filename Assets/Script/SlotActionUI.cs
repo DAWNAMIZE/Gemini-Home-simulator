@@ -15,6 +15,7 @@ public class SlotActionUI : MonoBehaviour
     private GameObject panel;
     private TMP_Text titleLabel;
     private bool built;
+    private bool activeIsWeapon;
 
     public static SlotActionUI GetOrCreate()
     {
@@ -34,7 +35,12 @@ public class SlotActionUI : MonoBehaviour
 
     public static void Show(int index)
     {
-        GetOrCreate().ShowInternal(index);
+        GetOrCreate().ShowInternal(index, false);
+    }
+
+    public static void ShowWeapon(int index)
+    {
+        GetOrCreate().ShowInternal(index, true);
     }
 
     public static void Hide()
@@ -53,16 +59,29 @@ public class SlotActionUI : MonoBehaviour
         if (instance == this) instance = null;
     }
 
-    private void ShowInternal(int index)
+    private void ShowInternal(int index, bool weaponSlot)
     {
         if (PlayerInventory.instance == null) return;
-        if (index < 0 || index >= PlayerInventory.instance.backpackItems.Count) return;
+
+        if (weaponSlot)
+        {
+            if (index < 0 || index >= PlayerInventory.instance.weaponSlots.Count) return;
+        }
+        else if (index < 0 || index >= PlayerInventory.instance.backpackItems.Count)
+        {
+            return;
+        }
 
         Build();
         activeIndex = index;
+        activeIsWeapon = weaponSlot;
 
         if (titleLabel != null)
-            titleLabel.text = PlayerInventory.instance.GetSlotDisplayName(index);
+        {
+            titleLabel.text = weaponSlot
+                ? PlayerInventory.instance.GetWeaponSlotDisplayName(index)
+                : PlayerInventory.instance.GetSlotDisplayName(index);
+        }
 
         if (panel != null) panel.SetActive(true);
     }
@@ -70,21 +89,32 @@ public class SlotActionUI : MonoBehaviour
     private void HideInternal()
     {
         activeIndex = -1;
+        activeIsWeapon = false;
         if (panel != null) panel.SetActive(false);
     }
 
     private void OnEquipClicked()
     {
         int index = activeIndex;
+        bool weaponSlot = activeIsWeapon;
         HideInternal();
-        if (PlayerInventory.instance != null) PlayerInventory.instance.EquipSlot(index);
+
+        if (PlayerInventory.instance == null) return;
+
+        if (weaponSlot) PlayerInventory.instance.EquipWeaponSlot(index);
+        else PlayerInventory.instance.EquipSlot(index);
     }
 
     private void OnDropClicked()
     {
         int index = activeIndex;
+        bool weaponSlot = activeIsWeapon;
         HideInternal();
-        if (PlayerInventory.instance != null) PlayerInventory.instance.DropSlot(index);
+
+        if (PlayerInventory.instance == null) return;
+
+        if (weaponSlot) PlayerInventory.instance.DropWeaponSlot(index);
+        else PlayerInventory.instance.DropSlot(index);
     }
 
     private void Build()

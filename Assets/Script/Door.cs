@@ -11,7 +11,8 @@ public class Door : MonoBehaviour, IInteractable
     public float openAngle = 90f;      // How far the door swings open (degrees)
     public float openSpeed = 2f;       // Speed of door animation
     public bool isOpen = false;        // Current open/closed state
-    public float autoCloseDelay = 3f;  // Seconds before door auto-closes (0 = disable)
+    [Tooltip("Legacy auto-close delay. Doors now stay open until interacted with again; leave at 0.")]
+    public float autoCloseDelay = 0f;  // Seconds before door auto-closes (0 = disable)
 
     [Header("Audio (Optional)")]
     [Tooltip("Sound played when the door opens or closes.")]
@@ -81,6 +82,11 @@ public class Door : MonoBehaviour, IInteractable
     {
         if (hinge == null)
             hinge = transform;
+
+        // Existing scenes still serialize the old three-second auto-close.
+        // Ignore it: an opened door stays open until the player interacts with
+        // it again, so walking away never slams it shut behind them.
+        autoCloseDelay = 0f;
 
         closedRotation = hinge.localRotation;
         openRotation = hinge.localRotation * Quaternion.Euler(0f, openAngle, 0f);

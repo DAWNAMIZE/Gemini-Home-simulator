@@ -43,6 +43,7 @@ public class WeaponInstance : MonoBehaviour
 
     private Vector3 originalLocalScale = Vector3.one;
     private Vector3 originalWorldScale = Vector3.one;
+    private float originalWorldMaxDimension = 1f;
     private Quaternion originalLocalRotation = Quaternion.identity;
     private bool capturedOriginalPose;
     private Vector3 kickOffset;
@@ -80,10 +81,57 @@ public class WeaponInstance : MonoBehaviour
 
         originalLocalScale = transform.localScale;
         originalWorldScale = transform.lossyScale;
+        originalWorldMaxDimension = CalculateOriginalWorldMaxDimension();
         originalLocalRotation = transform.localRotation;
         capturedOriginalPose = true;
 
         ConfigureHeldPose();
+    }
+
+    /// <summary>
+    /// Measures the model itself (not its transform scale) so the hold clamp
+    /// can normalize very differently authored armory and scene weapons.
+    /// </summary>
+    private float CalculateOriginalWorldMaxDimension()
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0)
+            return Mathf.Max(Mathf.Abs(originalWorldScale.x),
+                Mathf.Abs(originalWorldScale.y), Mathf.Abs(originalWorldScale.z));
+
+        Matrix4x4 worldToRoot = transform.worldToLocalMatrix;
+        Vector3 min = Vector3.positiveInfinity;
+        Vector3 max = Vector3.negativeInfinity;
+        bool hasBounds = false;
+
+        foreach (Renderer renderer in renderers)
+        {
+            if (renderer == null) continue;
+
+            Bounds local = renderer.localBounds;
+            Matrix4x4 rendererToRoot = worldToRoot * renderer.transform.localToWorldMatrix;
+
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = local.center + new Vector3(
+                    ((i & 1) == 0 ? -0.5f : 0.5f) * local.size.x,
+                    ((i & 2) == 0 ? -0.5f : 0.5f) * local.size.y,
+                    ((i & 4) == 0 ? -0.5f : 0.5f) * local.size.z);
+                Vector3 rootPoint = rendererToRoot.MultiplyPoint3x4(corner);
+                min = Vector3.Min(min, rootPoint);
+                max = Vector3.Max(max, rootPoint);
+                hasBounds = true;
+            }
+        }
+
+        if (!hasBounds) return 1f;
+
+        Vector3 rootSize = max - min;
+        Vector3 worldSize = Vector3.Scale(rootSize, new Vector3(
+            Mathf.Abs(originalWorldScale.x),
+            Mathf.Abs(originalWorldScale.y),
+            Mathf.Abs(originalWorldScale.z)));
+        return Mathf.Max(worldSize.x, worldSize.y, worldSize.z);
     }
 
     /// <summary>
@@ -159,7 +207,7 @@ public class WeaponInstance : MonoBehaviour
         t.localRotation = heldRotation;
         t.localScale = CalculateHeldLocalScale(t.parent);
 
-        if (alignGripToHand && gripTransform != null)
+        if (alignGripToHand && (gripTransform != null || gripPointResolved))
         {
             // Put the handle's collider center exactly on the hand instead of
             // leaving the weapon floating a fixed distance in front of it.
@@ -192,13 +240,34 @@ public class WeaponInstance : MonoBehaviour
                 gripTransform = FindDeepChild(transform, "Handle");
         }
 
-        if (gripTransform == null || gripPointResolved) return;
+        if (gripPointResolved) return;
 
-        CapsuleCollider capsule = gripTransform.GetComponent<CapsuleCollider>();
-        gripPointLocal = capsule != null
-            ? transform.InverseTransformPoint(gripTransform.TransformPoint(capsule.center))
-            : gripTransform.localPosition;
-        gripPointResolved = true;
+        if (gripTransform != null)
+        {
+            CapsuleCollider capsule = gripTransform.GetComponent<CapsuleCollider>();
+            gripPointLocal = capsule != null
+                ? transform.InverseTransformPoint(gripTransform.TransformPoint(capsule.center))
+                : gripTransform.localPosition;
+            gripPointResolved = true;
+            return;
+        }
+
+        // Armory weapons are single meshes with no Handle child. Anchor the
+        // base of the model to the hand instead of its center, otherwise most
+        // of the blade sits on the wrong side of the palm and fills the view.
+        if (!isPistol)
+        {
+            MeshFilter meshFilter = GetComponentInChildren<MeshFilter>(true);
+            if (meshFilter != null && meshFilter.sharedMesh != null)
+            {
+                Bounds meshBounds = meshFilter.sharedMesh.bounds;
+                Vector3 basePoint = meshBounds.center -
+                                    Vector3.up * meshBounds.extents.y;
+                gripPointLocal = transform.InverseTransformPoint(
+                    meshFilter.transform.TransformPoint(basePoint));
+                gripPointResolved = true;
+            }
+        }
     }
 
     /// <summary>
@@ -209,6 +278,17 @@ public class WeaponInstance : MonoBehaviour
     private Vector3 CalculateHeldLocalScale(Transform parent)
     {
         Vector3 targetWorld = Vector3.Scale(originalWorldScale, heldScaleMultiplier);
+
+        // Scene and armory weapons are authored at world-prop sizes, which is
+        // far too large 0.6 m from the camera. Clamp the rendered model size so
+        // the held weapon reads as a weapon instead of filling the screen.
+        float multiplier = Mathf.Max(Mathf.Abs(heldScaleMultiplier.x),
+            Mathf.Abs(heldScaleMultiplier.y), Mathf.Abs(heldScaleMultiplier.z));
+        float largest = originalWorldMaxDimension * multiplier;
+        float maxSize = HeldMaxWorldSize();
+        if (largest > maxSize && largest > 0.0001f)
+            targetWorld *= maxSize / largest;
+
         if (parent == null) return targetWorld;
 
         Vector3 parentScale = parent.lossyScale;
@@ -216,6 +296,17 @@ public class WeaponInstance : MonoBehaviour
             SafeDivide(targetWorld.x, parentScale.x),
             SafeDivide(targetWorld.y, parentScale.y),
             SafeDivide(targetWorld.z, parentScale.z));
+    }
+
+    private float HeldMaxWorldSize()
+    {
+        if (isPistol) return 0.38f;
+
+        string lower = weaponName.ToLowerInvariant();
+        if (lower.StartsWith("dagger")) return 0.45f;
+        if (lower.StartsWith("hammer")) return 0.55f;
+        if (lower.StartsWith("ax")) return 0.6f;
+        return 0.65f;
     }
 
     private static float SafeDivide(float value, float divisor)

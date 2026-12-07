@@ -35,12 +35,12 @@ public class InventorySlot : MonoBehaviour
         button.onClick.AddListener(OnSlotClicked);
     }
 
-    // This runs when you tap the item slot on your phone screen
+    // This runs when you tap one of the four weapon hotbar slots
     public void OnSlotClicked()
     {
         if (PlayerInventory.instance != null)
         {
-            PlayerInventory.instance.SelectSlot(slotIndex);
+            PlayerInventory.instance.SelectWeaponSlot(slotIndex);
         }
     }
 }

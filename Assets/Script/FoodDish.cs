@@ -28,10 +28,27 @@ public class FoodDish : MonoBehaviour, IInteractable
     private Vector3 originalLocalScale = Vector3.one;
     private bool scaleCaptured;
 
+    // The plate follows the camera through its parent, but a kinematic
+    // Rigidbody can still let interpolation lag behind a moving hand. These
+    // cached values are re-applied in LateUpdate so the plate never wobbles.
+    private Vector3 heldPoseLocalPosition;
+    private Quaternion heldPoseLocalRotation = Quaternion.identity;
+    private Vector3 heldPoseLocalScale = Vector3.one;
+    private bool hasHeldPose;
+
     void Awake()
     {
         CaptureOriginalScale();
         EnsurePhysics();
+    }
+
+    void LateUpdate()
+    {
+        if (!isHeld || !hasHeldPose || transform.parent == null) return;
+
+        transform.localPosition = heldPoseLocalPosition;
+        transform.localRotation = heldPoseLocalRotation;
+        transform.localScale = heldPoseLocalScale;
     }
 
     void OnDestroy()
@@ -484,15 +501,26 @@ public class FoodDish : MonoBehaviour, IInteractable
             {
                 Vector3 target = transform.parent.TransformPoint(heldLocalPosition);
                 transform.position += target - bounds.center;
-                return;
+            }
+            else
+            {
+                transform.localPosition = heldLocalPosition;
             }
         }
+        else
+        {
+            transform.localPosition = heldLocalPosition;
+        }
 
-        transform.localPosition = heldLocalPosition;
+        hasHeldPose = true;
+        heldPoseLocalPosition = transform.localPosition;
+        heldPoseLocalRotation = transform.localRotation;
+        heldPoseLocalScale = transform.localScale;
     }
 
     public void RestoreHeldPose()
     {
+        hasHeldPose = false;
         if (scaleCaptured) transform.localScale = originalLocalScale;
     }
 
@@ -541,7 +569,19 @@ public class FoodDish : MonoBehaviour, IInteractable
         Rigidbody rb = GetComponent<Rigidbody>();
         if (rb != null)
         {
-            rb.constraints = RigidbodyConstraints.None;
+            if (held)
+            {
+                // A moving hand plus an interpolated kinematic Rigidbody is
+                // what used to make the plate drift and wobble while walking.
+                rb.interpolation = RigidbodyInterpolation.None;
+                rb.constraints = RigidbodyConstraints.FreezeAll;
+            }
+            else
+            {
+                rb.constraints = RigidbodyConstraints.None;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+            }
+
 #if UNITY_6000_0_OR_NEWER
             if (held && !rb.isKinematic)
             {

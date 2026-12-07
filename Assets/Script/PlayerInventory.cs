@@ -8,7 +8,12 @@ public class PlayerInventory : MonoBehaviour
     [Header("Recipes")]
     public List<Recipe> unlockedRecipes = new List<Recipe>();
 
+    [Header("Weapon Slots")]
+    [Tooltip("The four visible hotbar slots. Only weapons are stored here.")]
+    public List<GameObject> weaponSlots = new List<GameObject>();
+
     [Header("Backpack Items")]
+    [Tooltip("Food, ingredients and other supplies. These never appear in the weapon hotbar.")]
     public List<GameObject> backpackItems = new List<GameObject>();
 
     [Min(1)]
@@ -20,7 +25,10 @@ public class PlayerInventory : MonoBehaviour
     public Transform dropSpawnPoint;
 
     public int selectedSlotIndex = -1;
+    public int selectedWeaponSlotIndex = -1;
     public GameObject currentlyHeldModel;
+
+    public const int MaxWeaponSlots = 4;
 
     private bool heldModelIsTemporary;
     private bool handAnchored;
@@ -42,6 +50,14 @@ public class PlayerInventory : MonoBehaviour
         {
             if (currentlyHeldModel == null) return false;
 
+            if (selectedWeaponSlotIndex >= 0 &&
+                selectedWeaponSlotIndex < weaponSlots.Count &&
+                (heldModelIsTemporary ||
+                 weaponSlots[selectedWeaponSlotIndex] == currentlyHeldModel))
+            {
+                return true;
+            }
+
             if (selectedSlotIndex >= 0 &&
                 selectedSlotIndex < backpackItems.Count &&
                 (heldModelIsTemporary ||
@@ -53,6 +69,11 @@ public class PlayerInventory : MonoBehaviour
             return FindSlotByItemName(currentlyHeldModel.name) >= 0;
         }
     }
+
+    public int FreeWeaponSlots => Mathf.Max(0, MaxWeaponSlots - weaponSlots.Count);
+
+    public int FreeBackpackSpace => Mathf.Max(0,
+        Mathf.Max(1, maxBackpackItems) - backpackItems.Count);
 
     public FoodDish HeldFood =>
         currentlyHeldModel != null
@@ -150,6 +171,10 @@ public class PlayerInventory : MonoBehaviour
     {
         if (itemPrefabToAdd == null) return false;
 
+        // Weapons live in the four hotbar slots, never in the grocery bag.
+        if (IsWeaponItem(itemPrefabToAdd))
+            return AddWeaponToSlot(itemPrefabToAdd, false);
+
         if (backpackItems.Count >= Mathf.Max(1, maxBackpackItems))
         {
             ToastUI.Show("Backpack is full!");
@@ -159,6 +184,48 @@ public class PlayerInventory : MonoBehaviour
 
         backpackItems.Add(itemPrefabToAdd);
         Debug.Log("Successfully added " + itemPrefabToAdd.name + " to the backpack!");
+
+        RefreshBackpackUI();
+        return true;
+    }
+
+    /// <summary>
+    /// Adds a weapon to one of the four reserved hotbar slots. Scene weapons
+    /// are stored as the same instance; armory copies stay as prefab assets
+    /// until they are equipped.
+    /// </summary>
+    public bool AddWeaponToSlot(GameObject weapon, bool equip)
+    {
+        if (weapon == null) return false;
+
+        if (weaponSlots.Contains(weapon)) return false;
+
+        if (weaponSlots.Count >= MaxWeaponSlots)
+        {
+            ToastUI.Show("All four weapon slots are full.");
+            return false;
+        }
+
+        if (weapon.scene.IsValid())
+        {
+            WeaponInstance.Attach(weapon);
+            weapon.transform.SetParent(transform, false);
+            weapon.SetActive(false);
+        }
+        else
+        {
+            // Prefab assets (armory stock) are instantiated once so each
+            // hotbar slot owns a concrete, droppable weapon instance.
+            weapon = Instantiate(weapon, transform);
+            weapon.name = weapon.name.Replace("(Clone)", string.Empty);
+            WeaponInstance.Attach(weapon);
+            weapon.SetActive(false);
+        }
+
+        weaponSlots.Add(weapon);
+
+        if (equip)
+            EquipWeaponSlot(weaponSlots.Count - 1);
 
         RefreshBackpackUI();
         return true;
@@ -181,9 +248,6 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
-    public int FreeBackpackSpace => Mathf.Max(0,
-        Mathf.Max(1, maxBackpackItems) - backpackItems.Count);
-
     private static void RefreshBackpackUI()
     {
         if (BackpackUIManager.instance != null)
@@ -203,37 +267,36 @@ public class PlayerInventory : MonoBehaviour
             return false;
         }
 
-        if (backpackItems.Count >= Mathf.Max(1, maxBackpackItems))
+        if (weaponSlots.Contains(weapon)) return false;
+
+        if (weaponSlots.Count >= MaxWeaponSlots)
         {
-            ToastUI.Show("Backpack is full!");
+            ToastUI.Show("All four weapon slots are full.");
             return false;
         }
 
-        if (backpackItems.Contains(weapon)) return false;
+        WeaponInstance weaponInstance = weapon.scene.IsValid()
+            ? WeaponInstance.Attach(weapon)
+            : weapon.GetComponent<WeaponInstance>();
 
-        WeaponInstance weaponInstance = WeaponInstance.Attach(weapon);
-        if (weaponInstance == null) return false;
+        if (!AddWeaponToSlot(weapon, true))
+            return false;
 
-        weapon.transform.SetParent(transform, false);
-        weapon.SetActive(false);
-
-        backpackItems.Add(weapon);
-        int slotIndex = backpackItems.Count - 1;
-
-        if (BackpackUIManager.instance != null) BackpackUIManager.instance.RefreshUI();
-
-        // A picked-up weapon goes straight into the hand so the player can see
-        // it immediately. Tapping the slot can still stash it again.
-        EquipSlot(slotIndex);
-        ToastUI.Show("Picked up " + weaponInstance.weaponName);
+        ToastUI.Show("Picked up " + (weaponInstance != null
+            ? weaponInstance.weaponName
+            : weapon.name));
         return true;
     }
 
     public bool RestoreWeaponByName(string weaponName)
     {
         if (string.IsNullOrEmpty(weaponName)) return false;
-        if (FindSlotByItemName(weaponName) >= 0) return true;
+        if (FindWeaponSlotByItemName(weaponName) >= 0) return true;
 
+        GameObject prefab = null;
+
+        // Prefer the scene's own weapon instance so a saved pickup keeps its
+        // exact mesh, materials and placement instead of being duplicated.
         WeaponPickup[] pickups = Object.FindObjectsByType<WeaponPickup>(
             FindObjectsInactive.Include, FindObjectsSortMode.None);
 
@@ -245,16 +308,45 @@ public class PlayerInventory : MonoBehaviour
             string name = weapon != null ? weapon.weaponName : pickup.gameObject.name;
 
             if (string.Equals(name, weaponName, System.StringComparison.OrdinalIgnoreCase))
-                return PickUpWeapon(pickup.gameObject);
+            {
+                prefab = pickup.gameObject;
+                break;
+            }
         }
 
-        return false;
+        // Armory weapons are prefab assets; match either the asset id or the
+        // friendly label that the shop shows.
+        if (prefab == null)
+        {
+            foreach (ArmoryCatalog.Entry entry in ArmoryCatalog.All)
+            {
+                if (entry == null || entry.Category != ArmoryCatalog.Category.Weapon) continue;
+
+                if (string.Equals(entry.Id, weaponName, System.StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(entry.DisplayName, weaponName, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    prefab = ArmoryCatalog.LoadPrefab(entry);
+                    break;
+                }
+            }
+        }
+
+        if (prefab == null)
+            prefab = Resources.Load<GameObject>(weaponName);
+
+        if (prefab == null) return false;
+
+        return AddWeaponToSlot(prefab, false);
     }
 
     public bool RestoreItemByName(string itemName)
     {
         if (string.IsNullOrEmpty(itemName)) return false;
         if (FindSlotByItemName(itemName) >= 0) return true;
+
+        // Older saves stored weapons in the generic item list.
+        if (LooksLikeWeapon(itemName))
+            return RestoreWeaponByName(itemName);
 
         GameObject prefab = Resources.Load<GameObject>(itemName);
 
@@ -293,7 +385,20 @@ public class PlayerInventory : MonoBehaviour
         if (index < 0 || index >= backpackItems.Count) return;
 
         selectedSlotIndex = index;
+        selectedWeaponSlotIndex = -1;
         SlotActionUI.Show(index);
+    }
+
+    /// <summary>
+    /// Tapping one of the four weapon hotbar slots opens the same action panel.
+    /// </summary>
+    public void SelectWeaponSlot(int index)
+    {
+        if (index < 0 || index >= weaponSlots.Count) return;
+
+        selectedWeaponSlotIndex = index;
+        selectedSlotIndex = -1;
+        SlotActionUI.ShowWeapon(index);
     }
 
     public void EquipSlot(int index)
@@ -316,22 +421,28 @@ public class PlayerInventory : MonoBehaviour
 
         if (currentlyHeldModel != null)
         {
-            if (currentlyHeldModel == item)
+            if (currentlyHeldModel == item && selectedSlotIndex == index)
             {
                 ToastUI.Show("Already equipped.");
                 return;
             }
 
-            bool heldIsInventoryWeapon =
-                !heldModelIsTemporary && backpackItems.Contains(currentlyHeldModel);
+            bool heldIsWeapon = selectedWeaponSlotIndex >= 0;
+            bool heldIsBackpackItem =
+                !heldModelIsTemporary &&
+                selectedSlotIndex >= 0 &&
+                selectedSlotIndex < backpackItems.Count &&
+                backpackItems[selectedSlotIndex] == currentlyHeldModel;
 
-            if (!heldIsInventoryWeapon)
+            if (heldIsWeapon)
+            {
+                UnequipHeldWeapon();
+            }
+            else if (!heldIsBackpackItem)
             {
                 ToastUI.Show("Your hands are full - drop what you are holding first.");
                 return;
             }
-
-            UnequipHeldWeapon();
         }
 
         if (item.scene.IsValid())
@@ -342,6 +453,7 @@ public class PlayerInventory : MonoBehaviour
 
             currentlyHeldModel = item;
             selectedSlotIndex = index;
+            selectedWeaponSlotIndex = -1;
             heldModelIsTemporary = false;
 
             WeaponInstance weapon = WeaponInstance.Attach(item);
@@ -377,12 +489,83 @@ public class PlayerInventory : MonoBehaviour
 
             currentlyHeldModel = instance;
             selectedSlotIndex = index;
+            selectedWeaponSlotIndex = -1;
             heldModelIsTemporary = true;
 
             WeaponInstance weapon = instance.GetComponent<WeaponInstance>();
             ToastUI.Show(weapon != null
                 ? "Equipped " + weapon.weaponName
                 : "Equipped " + item.name);
+        }
+
+        SetDropButtonVisible(true);
+        if (WeaponHUD.instance != null) WeaponHUD.instance.Refresh();
+    }
+
+    /// <summary>
+    /// Equips a weapon from one of the four hotbar slots.
+    /// </summary>
+    public void EquipWeaponSlot(int index)
+    {
+        if (index < 0 || index >= weaponSlots.Count) return;
+
+        GameObject item = weaponSlots[index];
+        if (item == null) return;
+
+        if (currentlyHeldModel != null)
+        {
+            if (selectedWeaponSlotIndex == index &&
+                !heldModelIsTemporary &&
+                currentlyHeldModel == item)
+            {
+                ToastUI.Show("Already equipped.");
+                return;
+            }
+
+            if (selectedWeaponSlotIndex >= 0)
+            {
+                UnequipHeldWeapon();
+            }
+            else
+            {
+                ToastUI.Show("Your hands are full - drop what you are holding first.");
+                return;
+            }
+        }
+
+        if (item.scene.IsValid())
+        {
+            WeaponInstance weapon = WeaponInstance.Attach(item);
+            item.SetActive(true);
+            ApplyHeldTransform(item);
+
+            currentlyHeldModel = item;
+            selectedWeaponSlotIndex = index;
+            selectedSlotIndex = -1;
+            heldModelIsTemporary = false;
+
+            ToastUI.Show("Equipped " + (weapon != null ? weapon.weaponName : item.name));
+        }
+        else
+        {
+            if (playerHand == null)
+            {
+                ToastUI.Show("No hand position found.");
+                return;
+            }
+
+            GameObject instance = Instantiate(item, playerHand.position, playerHand.rotation);
+            instance.name = item.name;
+
+            WeaponInstance weapon = WeaponInstance.Attach(instance);
+            ApplyHeldTransform(instance);
+
+            currentlyHeldModel = instance;
+            selectedWeaponSlotIndex = index;
+            selectedSlotIndex = -1;
+            heldModelIsTemporary = true;
+
+            ToastUI.Show("Equipped " + (weapon != null ? weapon.weaponName : item.name));
         }
 
         SetDropButtonVisible(true);
@@ -408,6 +591,7 @@ public class PlayerInventory : MonoBehaviour
 
         currentlyHeldModel = null;
         selectedSlotIndex = -1;
+        selectedWeaponSlotIndex = -1;
         heldModelIsTemporary = false;
 
         SetDropButtonVisible(false);
@@ -423,19 +607,30 @@ public class PlayerInventory : MonoBehaviour
     {
         if (currentlyHeldModel == null) return false;
 
-        int slot = -1;
-        if (selectedSlotIndex >= 0 &&
-            selectedSlotIndex < backpackItems.Count &&
-            (heldModelIsTemporary || backpackItems[selectedSlotIndex] == currentlyHeldModel))
+        int weaponSlot = -1;
+        if (selectedWeaponSlotIndex >= 0 &&
+            selectedWeaponSlotIndex < weaponSlots.Count &&
+            (heldModelIsTemporary || weaponSlots[selectedWeaponSlotIndex] == currentlyHeldModel))
         {
-            slot = selectedSlotIndex;
-        }
-        else
-        {
-            slot = FindSlotByItemName(currentlyHeldModel.name);
+            weaponSlot = selectedWeaponSlotIndex;
         }
 
-        if (slot < 0)
+        int slot = -1;
+        if (weaponSlot < 0)
+        {
+            if (selectedSlotIndex >= 0 &&
+                selectedSlotIndex < backpackItems.Count &&
+                (heldModelIsTemporary || backpackItems[selectedSlotIndex] == currentlyHeldModel))
+            {
+                slot = selectedSlotIndex;
+            }
+            else
+            {
+                slot = FindSlotByItemName(currentlyHeldModel.name);
+            }
+        }
+
+        if (weaponSlot < 0 && slot < 0)
         {
             ToastUI.Show("That item is not in your backpack.");
             return false;
@@ -457,6 +652,7 @@ public class PlayerInventory : MonoBehaviour
 
         currentlyHeldModel = null;
         selectedSlotIndex = -1;
+        selectedWeaponSlotIndex = -1;
         heldModelIsTemporary = false;
 
         SetDropButtonVisible(false);
@@ -474,6 +670,9 @@ public class PlayerInventory : MonoBehaviour
     public bool ConsumeEquippedItem()
     {
         if (currentlyHeldModel == null) return false;
+
+        // Weapons live in the hotbar slots and are never consumed here.
+        if (selectedWeaponSlotIndex >= 0) return false;
 
         GameObject held = currentlyHeldModel;
         int slot = -1;
@@ -505,6 +704,7 @@ public class PlayerInventory : MonoBehaviour
 
         currentlyHeldModel = null;
         selectedSlotIndex = -1;
+        selectedWeaponSlotIndex = -1;
         heldModelIsTemporary = false;
 
         SetDropButtonVisible(false);
@@ -567,6 +767,70 @@ public class PlayerInventory : MonoBehaviour
         SlotActionUI.Hide();
     }
 
+    /// <summary>
+    /// Drops a weapon from one of the four hotbar slots back into the world.
+    /// </summary>
+    public void DropWeaponSlot(int index)
+    {
+        if (index < 0 || index >= weaponSlots.Count) return;
+
+        GameObject item = weaponSlots[index];
+        if (item == null)
+        {
+            weaponSlots.RemoveAt(index);
+            RefreshBackpackUI();
+            return;
+        }
+
+        bool wasHeld = item == currentlyHeldModel ||
+                       (heldModelIsTemporary && selectedWeaponSlotIndex == index);
+        GameObject droppedInstance = null;
+
+        if (item.scene.IsValid())
+        {
+            droppedInstance = item;
+        }
+        else if (wasHeld && heldModelIsTemporary)
+        {
+            droppedInstance = currentlyHeldModel;
+        }
+        else
+        {
+            droppedInstance = Instantiate(item, GetDropPosition(), GetDropRotation());
+            droppedInstance.name = item.name;
+        }
+
+        weaponSlots.RemoveAt(index);
+
+        if (wasHeld)
+        {
+            currentlyHeldModel = null;
+            heldModelIsTemporary = false;
+        }
+
+        if (selectedWeaponSlotIndex == index) selectedWeaponSlotIndex = -1;
+        else if (selectedWeaponSlotIndex > index) selectedWeaponSlotIndex--;
+
+        if (droppedInstance != null)
+        {
+            if (LooksLikeWeapon(droppedInstance.name))
+            {
+                WeaponInstance.Attach(droppedInstance);
+                if (droppedInstance.GetComponent<WeaponPickup>() == null)
+                    droppedInstance.AddComponent<WeaponPickup>();
+            }
+
+            droppedInstance.SetActive(true);
+            PlaceInWorld(droppedInstance);
+            ToastUI.Show("Dropped " + GetItemIdentifier(droppedInstance));
+        }
+
+        SetDropButtonVisible(false);
+        RefreshBackpackUI();
+        if (WeaponHUD.instance != null) WeaponHUD.instance.Refresh();
+        SlotActionUI.Hide();
+    }
+
     // ------------------------------------------------------------------
     // PHYSICAL ITEMS (POT / PLATE)
     // ------------------------------------------------------------------
@@ -589,6 +853,7 @@ public class PlayerInventory : MonoBehaviour
 
         currentlyHeldModel = physicalObject;
         selectedSlotIndex = -1;
+        selectedWeaponSlotIndex = -1;
         heldModelIsTemporary = false;
 
         ApplyHeldTransform(physicalObject);
@@ -613,6 +878,7 @@ public class PlayerInventory : MonoBehaviour
     {
         currentlyHeldModel = null;
         selectedSlotIndex = -1;
+        selectedWeaponSlotIndex = -1;
         heldModelIsTemporary = false;
 
         SetDropButtonVisible(false);
@@ -627,6 +893,12 @@ public class PlayerInventory : MonoBehaviour
     {
         GameObject dropped = currentlyHeldModel;
         if (dropped == null) return;
+
+        if (selectedWeaponSlotIndex >= 0 && selectedWeaponSlotIndex < weaponSlots.Count)
+        {
+            DropWeaponSlot(selectedWeaponSlotIndex);
+            return;
+        }
 
         FoodDish food = dropped.GetComponentInParent<FoodDish>();
         if (food != null)
@@ -705,6 +977,12 @@ public class PlayerInventory : MonoBehaviour
         return GetItemIdentifier(backpackItems[index]);
     }
 
+    public string GetWeaponSlotDisplayName(int index)
+    {
+        if (index < 0 || index >= weaponSlots.Count) return "Empty";
+        return GetItemIdentifier(weaponSlots[index]);
+    }
+
     public string GetItemIdentifier(GameObject item)
     {
         if (item == null) return string.Empty;
@@ -733,6 +1011,33 @@ public class PlayerInventory : MonoBehaviour
         }
 
         return -1;
+    }
+
+    public int FindWeaponSlotByItemName(string itemName)
+    {
+        if (string.IsNullOrEmpty(itemName)) return -1;
+
+        for (int i = 0; i < weaponSlots.Count; i++)
+        {
+            if (weaponSlots[i] == null) continue;
+
+            string identifier = GetItemIdentifier(weaponSlots[i]);
+            if (string.Equals(identifier, itemName, System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(weaponSlots[i].name, itemName, System.StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
+    }
+
+    public bool IsWeaponItem(GameObject item)
+    {
+        if (item == null) return false;
+
+        if (item.GetComponent<WeaponInstance>() != null) return true;
+        if (item.GetComponent<MeleeWeapon>() != null) return true;
+
+        return LooksLikeWeapon(item.name);
     }
 
     public bool LooksLikeWeapon(string objectName)

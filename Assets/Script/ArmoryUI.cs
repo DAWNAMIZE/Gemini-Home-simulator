@@ -429,11 +429,15 @@ public class ArmoryUI : MonoBehaviour
 
         if (capacityLabel != null)
         {
+            string weapons = inventory != null
+                ? "Weapons  " + inventory.weaponSlots.Count + " / " +
+                  PlayerInventory.MaxWeaponSlots
+                : "Weapons  ?";
             string bag = inventory != null
                 ? "Backpack  " + inventory.backpackItems.Count + " / " +
                   Mathf.Max(1, inventory.maxBackpackItems)
                 : "Backpack  ?";
-            capacityLabel.text = bag + "     ·     Ammo  " +
+            capacityLabel.text = weapons + "   ·   " + bag + "   ·   Ammo  " +
                                  WeaponInstance.PistolAmmo + " / " +
                                  WeaponInstance.PistolMaxAmmo;
         }
@@ -493,12 +497,22 @@ public class ArmoryUI : MonoBehaviour
         }
 
         int bagItems = 0;
+        int weaponItems = 0;
         int ammoRounds = 0;
 
         foreach (KeyValuePair<ArmoryCatalog.Entry, int> pair in buyCart)
         {
             if (pair.Key.IsAmmo) ammoRounds += pair.Key.AmmoAmount * pair.Value;
+            else if (pair.Key.Category == ArmoryCatalog.Category.Weapon)
+                weaponItems += pair.Value;
             else bagItems += pair.Value;
+        }
+
+        if (weaponItems > inventory.FreeWeaponSlots)
+        {
+            ToastUI.Show("Not enough weapon slots. Free " +
+                         (weaponItems - inventory.FreeWeaponSlots) + " slot(s).");
+            return;
         }
 
         if (bagItems > inventory.FreeBackpackSpace)
