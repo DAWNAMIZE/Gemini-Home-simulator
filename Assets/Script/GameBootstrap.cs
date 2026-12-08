@@ -132,28 +132,65 @@ public class GameBootstrap : MonoBehaviour
         root.transform.rotation = Quaternion.identity;
 
         CreatePart(root.transform, "Base", new Vector3(0f, 0.15f, 0f),
-            new Vector3(1.2f, 0.3f, 1.1f), new Color(0.17f, 0.18f, 0.19f));
+            new Vector3(1.2f, 0.3f, 1.1f), new Color(0.30f, 0.31f, 0.33f));
         CreatePart(root.transform, "Anvil", new Vector3(0f, 0.44f, 0.18f),
-            new Vector3(0.95f, 0.22f, 0.72f), new Color(0.31f, 0.32f, 0.34f));
+            new Vector3(0.95f, 0.22f, 0.72f), new Color(0.43f, 0.44f, 0.47f));
         CreatePart(root.transform, "Column", new Vector3(0f, 1.05f, -0.32f),
-            new Vector3(0.34f, 1.5f, 0.34f), new Color(0.22f, 0.23f, 0.25f));
+            new Vector3(0.34f, 1.5f, 0.34f), new Color(0.35f, 0.36f, 0.39f));
         CreatePart(root.transform, "TopBeam", new Vector3(0f, 1.78f, -0.08f),
-            new Vector3(0.95f, 0.28f, 0.68f), new Color(0.20f, 0.21f, 0.23f));
+            new Vector3(0.95f, 0.28f, 0.68f), new Color(0.31f, 0.32f, 0.35f));
         CreatePart(root.transform, "PressHead", new Vector3(0f, 1.42f, 0.18f),
-            new Vector3(0.62f, 0.34f, 0.55f), new Color(0.43f, 0.44f, 0.47f));
+            new Vector3(0.62f, 0.34f, 0.55f), new Color(0.56f, 0.57f, 0.61f));
         CreatePart(root.transform, "Hopper", new Vector3(0f, 2.02f, -0.08f),
-            new Vector3(0.72f, 0.34f, 0.62f), new Color(0.34f, 0.21f, 0.15f));
+            new Vector3(0.72f, 0.34f, 0.62f), new Color(0.46f, 0.29f, 0.20f));
 
         GameObject wheel = CreatePart(root.transform, "Flywheel",
             new Vector3(0.62f, 1.15f, -0.12f),
             new Vector3(0.42f, 0.06f, 0.42f),
-            new Color(0.36f, 0.24f, 0.17f), PrimitiveType.Cylinder);
+            new Color(0.46f, 0.31f, 0.22f), PrimitiveType.Cylinder);
         wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
 
         CreatePart(root.transform, "Handle", new Vector3(0.78f, 1.15f, 0.10f),
-            new Vector3(0.08f, 0.08f, 0.42f), new Color(0.47f, 0.48f, 0.50f));
+            new Vector3(0.08f, 0.08f, 0.42f), new Color(0.56f, 0.57f, 0.60f));
         CreatePart(root.transform, "Stripe", new Vector3(0f, 0.32f, 0.56f),
-            new Vector3(1.05f, 0.08f, 0.03f), new Color(0.80f, 0.42f, 0.12f));
+            new Vector3(1.05f, 0.08f, 0.03f), new Color(0.90f, 0.48f, 0.14f));
+
+        // A small work lamp keeps the machine readable at night and marks it
+        // as an interactive station from across the market.
+        GameObject lamp = CreatePart(root.transform, "WorkLight",
+            new Vector3(0f, 2.34f, 0.06f),
+            new Vector3(0.15f, 0.15f, 0.15f),
+            new Color(1f, 0.86f, 0.55f), PrimitiveType.Sphere);
+        Renderer lampRenderer = lamp.GetComponent<Renderer>();
+        Shader lampShader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (lampShader == null) lampShader = Shader.Find("Unlit/Color");
+        if (lampRenderer != null && lampShader != null)
+        {
+            Material lampMaterial = new Material(lampShader);
+            Color bulbColor = new Color(1f, 0.82f, 0.52f);
+            if (lampMaterial.HasProperty("_BaseColor"))
+                lampMaterial.SetColor("_BaseColor", bulbColor);
+            lampMaterial.color = bulbColor;
+            lampRenderer.material = lampMaterial;
+        }
+        Light lampLight = lamp.AddComponent<Light>();
+        lampLight.type = LightType.Point;
+        lampLight.color = new Color(1f, 0.82f, 0.56f);
+        lampLight.range = 8f;
+        lampLight.intensity = 4.2f;
+        lampLight.shadows = LightShadows.None;
+
+        // A soft fill from the customer side keeps the press readable without
+        // relying only on the small bulb above the hopper.
+        GameObject fill = new GameObject("FrontFillLight");
+        fill.transform.SetParent(root.transform, false);
+        fill.transform.localPosition = new Vector3(0.55f, 1.25f, 1.65f);
+        Light fillLight = fill.AddComponent<Light>();
+        fillLight.type = LightType.Point;
+        fillLight.color = new Color(1f, 0.90f, 0.76f);
+        fillLight.range = 5f;
+        fillLight.intensity = 2.2f;
+        fillLight.shadows = LightShadows.None;
 
         // The visual parts are only decoration; one root collider keeps the
         // machine solid and gives the interaction ray a single clean target.
@@ -169,31 +206,32 @@ public class GameBootstrap : MonoBehaviour
     }
 
     /// <summary>
-    /// Drops a few loose Scrap Iron chunks next to the press so the recycling
-    /// loop can be tried immediately without a trip to the market.
+    /// Drops a small pallet of loose Scrap Iron beside the press so the
+    /// recycling loop can be tried immediately without a market run.
     /// </summary>
     private static void SpawnTestScrap(Transform press)
     {
         GameObject scrapPrefab = IngredientCatalog.LoadPrefab(IronPress.ScrapIronName);
         if (scrapPrefab == null) return;
 
+        CreatePart(press, "ScrapPallet", new Vector3(1.25f, 0.20f, 0.85f),
+            new Vector3(0.80f, 0.40f, 0.70f), new Color(0.35f, 0.23f, 0.15f));
+
         Vector3[] offsets =
         {
-            new Vector3(-1.15f, 0f, 0.45f),
-            new Vector3(-0.95f, 0f, 0.95f),
-            new Vector3(-1.40f, 0f, 1.05f)
+            new Vector3(1.06f, 0.42f, 0.68f),
+            new Vector3(1.43f, 0.42f, 0.70f),
+            new Vector3(1.10f, 0.42f, 1.02f),
+            new Vector3(1.44f, 0.42f, 1.00f)
         };
 
         for (int i = 0; i < offsets.Length; i++)
         {
-            Vector3 spawn = press.position + offsets[i];
-            if (Physics.Raycast(spawn + Vector3.up * 2f, Vector3.down,
-                    out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore))
-                spawn.y = hit.point.y + 0.02f;
-
-            GameObject scrap = Object.Instantiate(scrapPrefab, spawn,
+            GameObject scrap = Object.Instantiate(scrapPrefab,
+                press.position + offsets[i],
                 Quaternion.Euler(0f, i * 47f, 0f));
             scrap.name = "Test Scrap Iron " + (i + 1);
+            scrap.transform.localScale = Vector3.one * 1.3f;
         }
     }
 

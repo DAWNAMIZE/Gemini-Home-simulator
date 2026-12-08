@@ -157,7 +157,7 @@ public class MarketUI : MonoBehaviour
             new Vector2(500f, 56f), new Vector2(0f, 1f));
 
         TMP_Text subtitle = RuntimeUI.CreateText(panel.transform, "Subtitle",
-            "Buy fresh ingredients on the left · sell from your backpack on the right",
+            "Buy ingredients and recycled goods on the left · sell from your backpack on the right",
             20f, new Color(0.72f, 0.78f, 0.74f), TextAlignmentOptions.Left);
         SetRect(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(38f, -78f),
             new Vector2(900f, 30f), new Vector2(0f, 1f));
@@ -215,6 +215,11 @@ public class MarketUI : MonoBehaviour
         moneyLabel = RuntimeUI.FindComponentByName<TMP_Text>(panelTransform, "Money");
         totalsLabel = RuntimeUI.FindComponentByName<TMP_Text>(panelTransform, "Totals");
         capacityLabel = RuntimeUI.FindComponentByName<TMP_Text>(panelTransform, "Capacity");
+
+        TMP_Text subtitle = RuntimeUI.FindComponentByName<TMP_Text>(
+            panelTransform, "Subtitle");
+        if (subtitle != null)
+            subtitle.text = "Buy ingredients and recycled goods on the left · sell from your backpack on the right";
 
         RectTransform sellRows = RuntimeUI.FindComponentByName<RectTransform>(
             panelTransform, "SellRows");
