@@ -13,14 +13,27 @@ public class PortablePot : MonoBehaviour, IInteractable
     public MeshRenderer foodMesh;       // The generic liquid inside the pot
     public GameObject steamParticles;
 
+    [Header("Smoke")]
+    [Tooltip("Optional local offset for the smoke emitter. Leave at zero to " +
+             "place it automatically above the pot.")]
+    public Vector3 smokeLocalOffset = Vector3.zero;
+
+    [Tooltip("Smoke puffs per second while the pot is cooking.")]
+    public float smokeEmissionRate = 14f;
+
+    [Tooltip("Scales the size of each smoke puff.")]
+    public float smokePuffScale = 1f;
+
     [Header("Audio (Optional)")]
     [Tooltip("Played when the pot is placed on the stove.")]
     public AudioClip placedSound;
 
-    [Tooltip("Looped while the pot is cooking.")]
+    [Tooltip("Looped while the pot is cooking. A generated simmer is used " +
+             "when this is empty.")]
     public AudioClip cookingLoopSound;
 
-    [Tooltip("Played when the food finishes cooking.")]
+    [Tooltip("Played when the food finishes cooking. A generated chime is " +
+             "used when this is empty.")]
     public AudioClip foodReadySound;
 
     [Range(0f, 1f)] public float audioVolume = 1f;
@@ -52,6 +65,7 @@ public class PortablePot : MonoBehaviour, IInteractable
 
     private MeshRenderer dynamicRenderer;
     private Mesh dynamicMesh;
+    private AudioClip activeCookingClip;
 
     public enum CookingState { Empty, Cooking, Cooked }
 
@@ -457,6 +471,7 @@ public class PortablePot : MonoBehaviour, IInteractable
     private void SetSmokeActive(bool active)
     {
         if (steamParticles == null) ResolveVisuals();
+        if (steamParticles == null && active) EnsureSmokeEffect();
         if (steamParticles == null) return;
 
         steamParticles.SetActive(active);
@@ -471,6 +486,65 @@ public class PortablePot : MonoBehaviour, IInteractable
             else
                 system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
+    }
+
+    /// <summary>
+    /// Builds a small steam emitter when the pot has no authored VFX. The
+    /// emitter is parented to the pot so it follows the pot onto the stove.
+    /// </summary>
+    private void EnsureSmokeEffect()
+    {
+        if (steamParticles != null) return;
+
+        Vector3 offset = smokeLocalOffset == Vector3.zero
+            ? CalculateSmokeAnchor()
+            : smokeLocalOffset;
+
+        steamParticles = CookingSmokeEffect.Create(
+            transform, offset, smokeEmissionRate, smokePuffScale);
+    }
+
+    /// <summary>Places the emitter just above the centre of the pot's mesh.</summary>
+    private Vector3 CalculateSmokeAnchor()
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        bool found = false;
+        Bounds bounds = new Bounds(transform.position, Vector3.zero);
+
+        foreach (Renderer renderer in renderers)
+        {
+            if (renderer == null || !renderer.enabled) continue;
+            if (renderer is ParticleSystemRenderer) continue;
+
+            if (!found)
+            {
+                bounds = renderer.bounds;
+                found = true;
+            }
+            else
+            {
+                bounds.Encapsulate(renderer.bounds);
+            }
+        }
+
+        if (!found) return new Vector3(0f, 0.35f, 0f);
+
+        // The pot model shares a combined mesh with other kitchen props, so
+        // its bounds centre sits beside the pot. The floating progress canvas
+        // is centred over the pot itself, which makes it a reliable x/z guide.
+        Vector3 center = Vector3.zero;
+        if (potUICanvas != null)
+        {
+            Vector3 canvasLocal = transform.InverseTransformPoint(
+                potUICanvas.transform.position);
+            center.x = canvasLocal.x;
+            center.z = canvasLocal.z;
+        }
+
+        Vector3 localTop = transform.InverseTransformPoint(
+            new Vector3(bounds.center.x, bounds.max.y, bounds.center.z));
+
+        return new Vector3(center.x, localTop.y, center.z);
     }
 
     /// <summary>
@@ -555,30 +629,40 @@ public class PortablePot : MonoBehaviour, IInteractable
 
     private void StartCookingAudio()
     {
-        if (cookingLoopSound == null) return;
+        AudioClip clip = cookingLoopSound != null
+            ? cookingLoopSound
+            : ProceduralAudio.CookingLoop;
+        if (clip == null) return;
 
         EnsureAudioSource();
-        audioSource.clip = cookingLoopSound;
+        activeCookingClip = clip;
+        audioSource.clip = clip;
         audioSource.loop = true;
+        audioSource.volume = audioVolume * 0.75f;
         audioSource.Play();
     }
 
     private void StopCookingAudio()
     {
-        if (audioSource == null || cookingLoopSound == null) return;
-        if (audioSource.clip != cookingLoopSound) return;
+        if (audioSource == null) return;
 
-        audioSource.Stop();
+        if (activeCookingClip != null && audioSource.clip == activeCookingClip)
+            audioSource.Stop();
+
         audioSource.loop = false;
         audioSource.clip = null;
+        activeCookingClip = null;
     }
 
     private void PlayFoodReadySound()
     {
-        if (foodReadySound == null) return;
+        AudioClip clip = foodReadySound != null
+            ? foodReadySound
+            : ProceduralAudio.ReadyChime;
+        if (clip == null) return;
 
         EnsureAudioSource();
-        audioSource.PlayOneShot(foodReadySound, audioVolume);
+        audioSource.PlayOneShot(clip, audioVolume * 0.9f);
     }
 
     private void EnsureAudioSource()
@@ -590,6 +674,9 @@ public class PortablePot : MonoBehaviour, IInteractable
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 1f;
+            audioSource.rolloffMode = AudioRolloffMode.Logarithmic;
+            audioSource.minDistance = 1.2f;
+            audioSource.maxDistance = 22f;
         }
     }
 

@@ -1,19 +1,26 @@
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
+[DefaultExecutionOrder(50)]
 public class MobilePlayerController : MonoBehaviour
 {
     public static MobilePlayerController instance;
 
     [Header("Movement")]
     public float maxMoveSpeed = 4.5f;
+    [Tooltip("How quickly the player reaches the target speed.")]
     public float acceleration = 10f;
+    [Tooltip("How quickly the player slides to a stop.")]
     public float deceleration = 14f;
+    [Tooltip("Extra easing time for starts and stops. Higher feels smoother.")]
+    [Range(0f, 0.25f)] public float movementSmoothTime = 0.06f;
     public float gravity = -20f;
 
     [Header("Look")]
     public float lookSensitivity = 120f;
     public float lookSmoothTime = 0.04f;
+    [Tooltip("Extra smoothing on camera pitch and body yaw. Higher feels steadier.")]
+    [Range(0f, 0.2f)] public float rotationSmoothTime = 0.045f;
     public float maxLookAngle = 80f;
 
     [Header("Recoil")]
@@ -44,12 +51,18 @@ public class MobilePlayerController : MonoBehaviour
 
     // Movement Variables
     private Vector3 currentVelocity;
+    private Vector3 velocitySmooth;
     private float verticalVelocity;
 
     // Look Variables
     private float xRotation;
     private Vector2 lookVelocity;
     private Vector2 currentLookDelta;
+    private float smoothedPitch;
+    private float pitchVelocity;
+    private float targetYaw;
+    private float smoothedYaw;
+    private float yawVelocity;
 
     void Awake()
     {
@@ -75,6 +88,9 @@ public class MobilePlayerController : MonoBehaviour
 
         if (playerCamera != null)
             baseFieldOfView = playerCamera.fieldOfView;
+
+        targetYaw = smoothedYaw = transform.eulerAngles.y;
+        smoothedPitch = xRotation;
     }
 
     void Update()
@@ -82,9 +98,10 @@ public class MobilePlayerController : MonoBehaviour
         // The game-over screen freezes time, but keep the controller quiet too.
         if (PlayerVitals.instance != null && PlayerVitals.instance.isDead) return;
 
+        // Look first so movement follows this frame's facing direction.
+        HandleLook();
         HandleMovement();
         UpdateRecoil(Time.deltaTime);
-        HandleLook();
     }
 
     void HandleMovement()
@@ -100,9 +117,13 @@ public class MobilePlayerController : MonoBehaviour
         Vector3 moveDirection = transform.right * input.x + transform.forward * input.y;
         Vector3 targetVelocity = moveDirection * maxMoveSpeed;
 
-        // Apply acceleration/deceleration
+        // Smooth the velocity with a frame-rate independent easing time. The
+        // extra smoothing keeps starts and stops from snapping on touch input.
         float currentAccel = (input.sqrMagnitude > 0.01f) ? acceleration : deceleration;
-        currentVelocity = Vector3.Lerp(currentVelocity, targetVelocity, currentAccel * Time.deltaTime);
+        float smoothTime = 1f / Mathf.Max(0.01f, currentAccel) + movementSmoothTime;
+        currentVelocity = Vector3.SmoothDamp(
+            currentVelocity, targetVelocity, ref velocitySmooth,
+            smoothTime, Mathf.Infinity, Time.deltaTime);
 
         // Apply Gravity
         if (controller.isGrounded)
@@ -130,16 +151,37 @@ public class MobilePlayerController : MonoBehaviour
         }
 
         // Smooth joystick look input
-        currentLookDelta = Vector2.SmoothDamp(currentLookDelta, lookInput, ref lookVelocity, lookSmoothTime);
+        currentLookDelta = Vector2.SmoothDamp(
+            currentLookDelta, lookInput, ref lookVelocity, lookSmoothTime);
 
         // Vertical look (Camera pitch)
         xRotation -= currentLookDelta.y * lookSensitivity * Time.deltaTime;
         xRotation = Mathf.Clamp(xRotation, -maxLookAngle, maxLookAngle);
-        cameraHolder.localRotation = Quaternion.Euler(
-            xRotation + recoilPitch, recoilYaw, 0f);
 
-        // Horizontal look (Player body yaw)
-        transform.Rotate(Vector3.up * (currentLookDelta.x * lookSensitivity * Time.deltaTime));
+        // Horizontal look (Player body yaw). Keep a target yaw and ease the
+        // body toward it so quick drags do not snap the whole character.
+        targetYaw += currentLookDelta.x * lookSensitivity * Time.deltaTime;
+
+        // Snap back if another system teleported or turned the player.
+        float bodyYaw = transform.eulerAngles.y;
+        if (Mathf.Abs(Mathf.DeltaAngle(bodyYaw, smoothedYaw)) > 15f)
+        {
+            targetYaw = bodyYaw;
+            smoothedYaw = bodyYaw;
+            yawVelocity = 0f;
+        }
+
+        float smoothTime = Mathf.Max(0.001f, rotationSmoothTime);
+        smoothedPitch = Mathf.SmoothDampAngle(
+            smoothedPitch, xRotation, ref pitchVelocity,
+            smoothTime, Mathf.Infinity, Time.deltaTime);
+        smoothedYaw = Mathf.SmoothDampAngle(
+            smoothedYaw, targetYaw, ref yawVelocity,
+            smoothTime, Mathf.Infinity, Time.deltaTime);
+
+        cameraHolder.localRotation = Quaternion.Euler(
+            smoothedPitch + recoilPitch, recoilYaw, 0f);
+        transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
     }
 
     /// <summary>

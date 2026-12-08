@@ -24,6 +24,11 @@ public class OvenFuel : MonoBehaviour, IInteractable
         if (instance == null) instance = this;
     }
 
+    void Start()
+    {
+        OvenFuelIndicator.Attach(this);
+    }
+
     void OnDestroy()
     {
         if (instance == this) instance = null;
@@ -77,7 +82,14 @@ public class OvenFuel : MonoBehaviour, IInteractable
 
         if (!isWood) return false;
 
-        platesRemaining = Mathf.Max(1, platesPerLoad);
+        int capacity = Mathf.Max(1, platesPerLoad);
+        if (platesRemaining >= capacity)
+        {
+            ToastUI.Show("The oven already has a full load of wood.");
+            return true;
+        }
+
+        platesRemaining = capacity;
         inventory.ClearHand();
         Destroy(held);
 

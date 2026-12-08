@@ -1,10 +1,15 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(100)]
 public class PlayerCameraBob : MonoBehaviour
 {
     [Header("Bobbing Settings")]
     public float bobSpeed = 12f;
     public float bobAmount = 0.05f;
+    [Tooltip("Movement speed where bobbing reaches full strength.")]
+    public float referenceSpeed = 4.5f;
+    [Tooltip("Overall strength of the bob. Lower values keep the camera calmer.")]
+    [Range(0f, 1f)] public float bobStrength = 0.72f;
     public Transform playerBody; // The root object that actually moves
 
     [Header("Footstep Audio")]
@@ -13,6 +18,7 @@ public class PlayerCameraBob : MonoBehaviour
 
     private float defaultY;
     private float timer = 0;
+    private float smoothedSpeed;
     private bool hasStepped = false;
     private Vector3 lastPlayerPos;
 
@@ -31,18 +37,31 @@ public class PlayerCameraBob : MonoBehaviour
     {
         if (playerBody == null) return;
 
+        float deltaTime = Time.deltaTime;
+        if (deltaTime <= 0f) return;
+
         // Calculate actual movement speed (Works with ANY joystick or movement code!)
-        float speed = Vector3.Distance(playerBody.position, lastPlayerPos) / Time.deltaTime;
+        float speed = Vector3.Distance(playerBody.position, lastPlayerPos) / deltaTime;
         lastPlayerPos = playerBody.position;
 
+        // Smooth the measured speed so the bob never jumps between frames.
+        smoothedSpeed = Mathf.Lerp(
+            smoothedSpeed, speed, 1f - Mathf.Exp(-10f * deltaTime));
+
         // Are we moving fast enough to trigger a step?
-        if (speed > 0.1f)
+        if (smoothedSpeed > 0.1f)
         {
+            float speedFactor = Mathf.Clamp(
+                smoothedSpeed / Mathf.Max(0.01f, referenceSpeed), 0.65f, 1.35f);
+            float intensity = Mathf.Clamp01(
+                smoothedSpeed / Mathf.Max(0.01f, referenceSpeed));
+
             // Move the sine wave forward based on speed
-            timer += Time.deltaTime * bobSpeed;
-            
+            timer += deltaTime * bobSpeed * speedFactor;
+
             // Calculate the new Y position of the camera
-            float newY = defaultY + Mathf.Sin(timer) * bobAmount;
+            float amplitude = bobAmount * bobStrength * Mathf.Lerp(0.45f, 1f, intensity);
+            float newY = defaultY + Mathf.Sin(timer) * amplitude;
             transform.localPosition = new Vector3(transform.localPosition.x, newY, transform.localPosition.z);
 
             // Sync the audio: Play a footstep exactly when the camera bobs to the lowest point!
@@ -60,7 +79,9 @@ public class PlayerCameraBob : MonoBehaviour
         {
             // Smoothly return the camera to the center when standing still
             timer = 0;
-            float resetY = Mathf.Lerp(transform.localPosition.y, defaultY, Time.deltaTime * 5f);
+            hasStepped = false;
+            float reset = 1f - Mathf.Exp(-12f * deltaTime);
+            float resetY = Mathf.Lerp(transform.localPosition.y, defaultY, reset);
             transform.localPosition = new Vector3(transform.localPosition.x, resetY, transform.localPosition.z);
         }
     }
@@ -68,7 +89,7 @@ public class PlayerCameraBob : MonoBehaviour
     void PlayFootstep()
     {
         // Make sure we actually have sounds loaded
-        if (footstepSounds.Length > 0 && footstepSource != null)
+        if (footstepSounds != null && footstepSounds.Length > 0 && footstepSource != null)
         {
             // Pick a random footstep sound from the list so it doesn't sound repetitive
             int randomIndex = Random.Range(0, footstepSounds.Length);

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+[DefaultExecutionOrder(-50)]
 public class MobileInputManager : MonoBehaviour
 {
     [Header("UI References")]
