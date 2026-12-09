@@ -1,0 +1,106 @@
+Shader "Survival/LampBeam"
+{
+    Properties
+    {
+        _MainTex ("Noise", 2D) = "white" {}
+        [HDR] _Color ("Beam Color", Color) = (1, 0.68, 0.32, 1)
+        _Intensity ("Intensity", Float) = 0.3
+        _NoiseScale ("Noise Scale", Float) = 1.3
+        _ScrollSpeed ("Scroll Speed", Float) = 0.2
+        _Pulse ("Pulse", Range(0, 1)) = 0.15
+    }
+
+    SubShader
+    {
+        Tags
+        {
+            "Queue" = "Transparent"
+            "RenderType" = "Transparent"
+            "IgnoreProjector" = "True"
+            "PreviewType" = "Plane"
+        }
+
+        Blend SrcAlpha One
+        ZWrite Off
+        Cull Off
+        Lighting Off
+
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+
+            sampler2D _MainTex;
+            float4 _MainTex_ST;
+            float4 _Color;
+            float _Intensity;
+            float _NoiseScale;
+            float _ScrollSpeed;
+            float _Pulse;
+
+            struct appdata_t
+            {
+                float4 vertex : POSITION;
+                float3 normal : NORMAL;
+                float2 texcoord : TEXCOORD0;
+            };
+
+            struct v2f
+            {
+                float4 vertex : SV_POSITION;
+                float2 texcoord : TEXCOORD0;
+                float3 worldPos : TEXCOORD1;
+                float3 worldNormal : TEXCOORD2;
+            };
+
+            v2f vert(appdata_t v)
+            {
+                v2f o;
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.texcoord = TRANSFORM_TEX(v.texcoord, _MainTex);
+                o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.worldNormal = UnityObjectToWorldNormal(v.normal);
+                return o;
+            }
+
+            fixed4 frag(v2f i) : SV_Target
+            {
+                float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - i.worldPos);
+                float3 normal = normalize(i.worldNormal);
+
+                // Soften the silhouette of the cone and keep the inside bright.
+                float facing = saturate(abs(dot(normal, viewDir)));
+                float edge = 0.7 + 0.3 * pow(facing, 1.5);
+
+                // Fade along the beam: brightest near the lantern, gone at the
+                // far tip. The small near fade hides the cone's open base.
+                float along = pow(saturate(1.0 - i.texcoord.y), 2.6);
+                float nearFade = smoothstep(0.05, 0.24, i.texcoord.y);
+
+                float noiseA = tex2D(
+                    _MainTex,
+                    float2(i.texcoord.x * _NoiseScale,
+                           i.texcoord.y * _NoiseScale * 0.5 -
+                           _Time.y * _ScrollSpeed)).a;
+                float noiseB = tex2D(
+                    _MainTex,
+                    float2(i.texcoord.x * _NoiseScale * 1.7 + 0.31,
+                           i.texcoord.y * _NoiseScale * 0.8 -
+                           _Time.y * _ScrollSpeed * 0.62)).a;
+                float noise = lerp(0.8, 1.0,
+                    saturate(noiseA * 0.5 + noiseB * 0.5));
+
+                float pulse = 1.0 - _Pulse *
+                    (0.5 + 0.5 * sin(_Time.y * 9.0));
+
+                float alpha = _Intensity * edge * along * nearFade * noise * pulse;
+                return fixed4(_Color.rgb * _Color.a, alpha);
+            }
+            ENDCG
+        }
+    }
+
+    Fallback Off
+}

@@ -616,8 +616,17 @@ public class CustomerAI : MonoBehaviour
         if (agent == null) return;
 
         NavMeshHit seatHit;
-        if (!NavMesh.SamplePosition(seat.position, out seatHit, 8f, NavMesh.AllAreas))
+        // Sample just below the chair rather than from its pivot. Overhangs
+        // (the restaurant awning) are directly above the seat and win the
+        // nearest-point search otherwise, which makes customers walk on the
+        // roof instead of the restaurant floor.
+        Vector3 seatProbe = new Vector3(seat.position.x,
+            seat.position.y - 1f, seat.position.z);
+        if (!NavMesh.SamplePosition(seatProbe, out seatHit, 2.5f, NavMesh.AllAreas))
             return;
+
+        // Keep the destination on the same level as the chair.
+        if (seatHit.position.y < seat.position.y - 3f) return;
 
         navSeatPoint = seatHit.position;
 
@@ -815,10 +824,10 @@ public class CustomerAI : MonoBehaviour
     }
 
     /// <summary>
-    /// Finds the walkable surface below the customer. Hits more than a small
-    /// step above the current ground (table tops, the seat block) are ignored
-    /// so the customer keeps following the floor. Hits on the Ground layer are
-    /// preferred so rocks and furniture never become the walking surface.
+    /// Finds the walkable surface below the customer. Hits on the Ground layer
+    /// are always used, even when they sit above a normal step, so a raised
+    /// restaurant floor/ramp is never ignored in favour of the dirt below it.
+    /// Other props (table tops, the seat block) still respect the step limit.
     /// </summary>
     private bool TryGetGroundY(Vector3 position, out float result)
     {
@@ -828,8 +837,8 @@ public class CustomerAI : MonoBehaviour
         RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down,
             groundProbeDistance, ~0, QueryTriggerInteraction.Ignore);
 
-        float best = float.NegativeInfinity;
-        float bestPreferred = float.NegativeInfinity;
+        float bestGround = float.NegativeInfinity;
+        float bestOther = float.NegativeInfinity;
 
         foreach (RaycastHit hit in hits)
         {
@@ -844,19 +853,33 @@ public class CustomerAI : MonoBehaviour
             if (hit.collider.GetComponentInParent<Door>() != null) continue;
 
             float hitY = hit.point.y;
+            bool onGroundLayer = preferredGroundMask != 0 &&
+                (preferredGroundMask & (1 << hit.collider.gameObject.layer)) != 0;
+
+            if (onGroundLayer)
+            {
+                // A real walkable surface is always valid, even when it sits
+                // above the normal step limit. Customers often start below a
+                // raised restaurant floor, and rejecting that floor would make
+                // them walk underneath it. Ignore walls and undersides so only
+                // the top of a floor counts.
+                if (hit.normal.y <= 0.1f) continue;
+
+                if (hitY > bestGround) bestGround = hitY;
+                continue;
+            }
+
+            // Props (rocks, tables, the seat) still obey the step limit so
+            // they never lift the customer off the floor.
             if (hasGroundY && hitY > groundY + maxStepUp) continue;
 
-            if (hitY > best) best = hitY;
-
-            if (preferredGroundMask != 0 &&
-                (preferredGroundMask & (1 << hit.collider.gameObject.layer)) != 0 &&
-                hitY > bestPreferred)
-            {
-                bestPreferred = hitY;
-            }
+            if (hitY > bestOther) bestOther = hitY;
         }
 
-        float chosen = bestPreferred > float.NegativeInfinity ? bestPreferred : best;
+        // If the probe touched a real floor at all, use it instead of whatever
+        // prop happened to sit closer. Only fall back to non-Ground hits when
+        // there is no floor underneath.
+        float chosen = bestGround > float.NegativeInfinity ? bestGround : bestOther;
 
         if (chosen == float.NegativeInfinity)
         {

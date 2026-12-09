@@ -75,6 +75,7 @@ public class GameBootstrap : MonoBehaviour
         EnsureBedSavePoint(inventory);
         EnsureOvenFuel();
         EnsureWoodPickups(inventory);
+        EnsureSurvivalFog();
 
         WeaponHUD.GetOrCreate();
         SlotActionUI.GetOrCreate();
@@ -236,9 +237,9 @@ public class GameBootstrap : MonoBehaviour
     }
 
     /// <summary>
-    /// Puts the scene's terrain and house floors on the dedicated Ground layer
-    /// so customers (and other ground probes) can tell walkable surfaces apart
-    /// from rocks, tables and walls.
+    /// Puts the scene's terrain, house floors and outdoor platforms on the
+    /// dedicated Ground layer so customers (and other ground probes) can tell
+    /// walkable surfaces apart from rocks, tables and walls.
     /// </summary>
     private static void EnsureGroundLayer()
     {
@@ -251,17 +252,58 @@ public class GameBootstrap : MonoBehaviour
         foreach (Transform item in all)
         {
             if (item == null || !item.gameObject.scene.IsValid()) continue;
+            if (!IsWalkableSurface(item.name)) continue;
 
-            string name = item.name;
-            bool isGround = name == "Ground" ||
-                            name.StartsWith("Ground (") ||
-                            name.StartsWith("House-Floor") ||
-                            name.StartsWith("Floor") ||
-                            name.StartsWith("Terrain");
-
-            if (isGround && item.gameObject.layer != groundLayer)
+            if (item.gameObject.layer != groundLayer)
                 item.gameObject.layer = groundLayer;
+
+            EnsureFloorCollider(item);
         }
+    }
+
+    private static bool IsWalkableSurface(string name)
+    {
+        // Existing floors keep their original naming conventions...
+        if (name == "Ground" ||
+            name.StartsWith("Ground (") ||
+            name.StartsWith("Floor") ||
+            name.StartsWith("Terrain"))
+            return true;
+
+        // ...and any platform, patio, deck or extra house floor counts too,
+        // wherever it appears in the name.
+        return ContainsToken(name, "House-Floor") ||
+               ContainsToken(name, "platform") ||
+               ContainsToken(name, "patio") ||
+               ContainsToken(name, "deck");
+    }
+
+    private static bool ContainsToken(string name, string token)
+    {
+        return name.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    /// <summary>
+    /// A decorative floor mesh with no collider is invisible to the ground
+    /// probe. Give it a box that matches its rendered footprint so customers
+    /// can stand on it instead of falling through to whatever is below.
+    /// </summary>
+    private static void EnsureFloorCollider(Transform floor)
+    {
+        if (floor.GetComponent<Collider>() != null) return;
+
+        Renderer renderer = floor.GetComponent<Renderer>();
+        if (renderer == null) return;
+
+        // Only fit wide, flat surfaces; thin upright decoration is not a
+        // walkable floor.
+        Vector3 worldSize = renderer.bounds.size;
+        if (worldSize.x < 0.01f || worldSize.z < 0.01f) return;
+
+        Bounds local = renderer.localBounds;
+        BoxCollider box = floor.gameObject.AddComponent<BoxCollider>();
+        box.center = local.center;
+        box.size = local.size;
     }
 
     /// <summary>
@@ -509,6 +551,61 @@ public class GameBootstrap : MonoBehaviour
             log.isStatic = false;
             log.AddComponent<WoodPickup>();
         }
+    }
+
+    // ------------------------------------------------------------------
+    // SURVIVAL FOG
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Places the dangerous outdoor fog and the lamp refuel fire at runtime so
+    /// the scene asset itself stays unchanged. Both are skipped when the scene
+    /// already contains a hand-placed copy, so a designer can move or replace
+    /// them freely.
+    /// </summary>
+    private static void EnsureSurvivalFog()
+    {
+        if (FindSceneTransform("Customer-Seat-01") == null &&
+            FindSceneTransform("Customer-tray-1") == null)
+            return;
+
+        if (Object.FindFirstObjectByType<FogDamageVolume>(
+                FindObjectsInactive.Include) == null)
+        {
+            GameObject zonePrefab = Resources.Load<GameObject>("DarkFogZone");
+            if (zonePrefab != null)
+            {
+                Vector3 position = GroundPoint(new Vector3(84f, 0f, 79f), 12f);
+                GameObject zone = Object.Instantiate(zonePrefab, position,
+                    Quaternion.identity);
+                zone.name = "DarkFogZone";
+                zone.transform.localScale = Vector3.one * 0.8f;
+            }
+        }
+
+        if (Object.FindFirstObjectByType<BurnFire>(
+                FindObjectsInactive.Include) == null)
+        {
+            GameObject firePrefab = Resources.Load<GameObject>("BurnFire");
+            if (firePrefab != null)
+            {
+                Vector3 position = GroundPoint(new Vector3(87.4f, 0f, 67.8f), 8f);
+                GameObject fire = Object.Instantiate(firePrefab, position,
+                    Quaternion.Euler(0f, 35f, 0f));
+                fire.name = "BurnFire";
+            }
+        }
+    }
+
+    /// <summary>Finds the walkable point under a horizontal position.</summary>
+    private static Vector3 GroundPoint(Vector3 position, float distance)
+    {
+        Vector3 origin = position + Vector3.up * 4f;
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit,
+                distance + 4f, ~0, QueryTriggerInteraction.Ignore))
+            return hit.point;
+
+        return position;
     }
 
     // ------------------------------------------------------------------

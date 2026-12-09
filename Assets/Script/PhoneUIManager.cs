@@ -128,6 +128,7 @@ public class PhoneUIManager : MonoBehaviour
         EnsureVitalsBars();
         EnsureHudVitals();
         WaterBottleUI.GetOrCreate(mobileHUD);
+        FireLampUI.GetOrCreate(mobileHUD);
         EnsureTaskSection(false);
         HideTaskSection();
 
