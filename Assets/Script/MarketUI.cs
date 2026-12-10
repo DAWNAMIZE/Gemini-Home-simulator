@@ -18,6 +18,12 @@ public class MarketUI : MonoBehaviour
         public TMP_Text Count;
     }
 
+    private sealed class CrateRow
+    {
+        public RationCrateCatalog.Entry Entry;
+        public TMP_Text Count;
+    }
+
     private static readonly Color PanelColor = new Color(0.055f, 0.085f, 0.075f, 0.985f);
     private static readonly Color ColumnColor = new Color(0.085f, 0.12f, 0.11f, 1f);
     private static readonly Color RowColor = new Color(0.12f, 0.16f, 0.15f, 1f);
@@ -29,13 +35,24 @@ public class MarketUI : MonoBehaviour
     private TMP_Text moneyLabel;
     private TMP_Text totalsLabel;
     private TMP_Text capacityLabel;
+    private RectTransform buyRowsContainer;
+    private RectTransform crateRowsContainer;
     private RectTransform sellRowsContainer;
+    private Button ingredientsTab;
+    private Button cratesTab;
+    private Image ingredientsTabImage;
+    private Image cratesTabImage;
+    private TMP_Text ingredientsTabLabel;
+    private TMP_Text cratesTabLabel;
 
     private readonly Dictionary<IngredientCatalog.Entry, int> buyCart =
         new Dictionary<IngredientCatalog.Entry, int>();
+    private readonly Dictionary<RationCrateCatalog.Entry, int> crateCart =
+        new Dictionary<RationCrateCatalog.Entry, int>();
     private readonly Dictionary<string, int> sellCart =
         new Dictionary<string, int>();
     private readonly List<BuyRow> buyRows = new List<BuyRow>();
+    private readonly List<CrateRow> crateRows = new List<CrateRow>();
     private bool wired;
 
     public static MarketUI GetOrCreate()
@@ -89,7 +106,9 @@ public class MarketUI : MonoBehaviour
     {
         Build();
         buyCart.Clear();
+        crateCart.Clear();
         sellCart.Clear();
+        SetBuyTab(false);
 
         // The backdrop is a full-screen raycast target. Reactivate the canvas
         // before showing the panel, and deactivate the whole canvas on close so
@@ -270,6 +289,14 @@ public class MarketUI : MonoBehaviour
             }
         }
 
+        if (buyContainer != null)
+        {
+            buyRowsContainer = buyContainer as RectTransform;
+            BuildBuyTabs(buyContainer.parent);
+            BuildCrateRows(buyContainer.parent, buyRowsContainer);
+            SetBuyTab(false);
+        }
+
         return sellRowsContainer != null;
     }
 
@@ -386,6 +413,222 @@ public class MarketUI : MonoBehaviour
                 entry.Color, BuyAccent, true, entry);
             if (row != null) buyRows.Add(row);
         }
+
+        buyRowsContainer = container;
+        BuildBuyTabs(column.transform);
+        BuildCrateRows(column.transform, container);
+        SetBuyTab(false);
+    }
+
+    /// <summary>
+    /// Adds the INGREDIENTS / RATION CRATES switch to the buy column. The
+    /// authored market UI only has one hint label in that spot, so it is
+    /// replaced by the two tabs at runtime.
+    /// </summary>
+    private void BuildBuyTabs(Transform buyColumn)
+    {
+        if (buyColumn == null) return;
+
+        Transform hint = buyColumn.Find("Hint");
+        if (hint != null) hint.gameObject.SetActive(false);
+
+        Transform tabsTransform = buyColumn.Find("BuyTabs");
+        GameObject tabsGo;
+
+        if (tabsTransform != null)
+        {
+            tabsGo = tabsTransform.gameObject;
+        }
+        else
+        {
+            tabsGo = new GameObject("BuyTabs", typeof(RectTransform));
+            tabsGo.transform.SetParent(buyColumn, false);
+
+            RectTransform tabsRt = tabsGo.GetComponent<RectTransform>();
+            tabsRt.anchorMin = new Vector2(1f, 1f);
+            tabsRt.anchorMax = new Vector2(1f, 1f);
+            tabsRt.pivot = new Vector2(1f, 1f);
+            tabsRt.anchoredPosition = new Vector2(-22f, -14f);
+            tabsRt.sizeDelta = new Vector2(336f, 34f);
+        }
+
+        ingredientsTab = RuntimeUI.FindComponentByName<Button>(
+            tabsGo.transform, "IngredientsTab");
+        if (ingredientsTab == null)
+        {
+            ingredientsTab = RuntimeUI.CreateButton(tabsGo.transform,
+                "IngredientsTab", "INGREDIENTS", new Vector2(160f, 32f),
+                new Vector2(-86f, 0f), new Vector2(0.5f, 0.5f),
+                BuyAccent, () => SetBuyTab(false));
+        }
+
+        cratesTab = RuntimeUI.FindComponentByName<Button>(
+            tabsGo.transform, "CratesTab");
+        if (cratesTab == null)
+        {
+            cratesTab = RuntimeUI.CreateButton(tabsGo.transform,
+                "CratesTab", "RATION CRATES", new Vector2(168f, 32f),
+                new Vector2(84f, 0f), new Vector2(0.5f, 0.5f),
+                new Color(0.22f, 0.25f, 0.23f, 1f), () => SetBuyTab(true));
+        }
+
+        ingredientsTabImage = ingredientsTab.GetComponent<Image>();
+        cratesTabImage = cratesTab.GetComponent<Image>();
+        ingredientsTabLabel = ingredientsTab.GetComponentInChildren<TMP_Text>(true);
+        cratesTabLabel = cratesTab.GetComponentInChildren<TMP_Text>(true);
+
+        RuntimeUI.SetLabel(ingredientsTab, "INGREDIENTS");
+        RuntimeUI.SetLabel(cratesTab, "RATION CRATES");
+    }
+
+    private void SetBuyTab(bool crates)
+    {
+        if (buyRowsContainer != null)
+            buyRowsContainer.gameObject.SetActive(!crates);
+        if (crateRowsContainer != null)
+            crateRowsContainer.gameObject.SetActive(crates);
+
+        Color active = BuyAccent;
+        Color inactive = new Color(0.22f, 0.25f, 0.23f, 1f);
+        Color inactiveText = new Color(0.70f, 0.76f, 0.72f, 1f);
+
+        if (ingredientsTabImage != null)
+            ingredientsTabImage.color = crates ? inactive : active;
+        if (cratesTabImage != null)
+            cratesTabImage.color = crates ? active : inactive;
+
+        if (ingredientsTabLabel != null)
+            ingredientsTabLabel.color = crates ? inactiveText : Color.white;
+        if (cratesTabLabel != null)
+            cratesTabLabel.color = crates ? Color.white : inactiveText;
+    }
+
+    /// <summary>
+    /// Builds the ration-crate rows once. Each row is one dish and lists every
+    /// ingredient its crate deposits into the backpack.
+    /// </summary>
+    private void BuildCrateRows(Transform buyColumn, RectTransform buyRows)
+    {
+        if (buyColumn == null) return;
+
+        if (crateRowsContainer == null)
+        {
+            Transform existing = buyColumn.Find("CrateRows");
+            if (existing is RectTransform)
+            {
+                crateRowsContainer = (RectTransform)existing;
+            }
+            else
+            {
+                GameObject go = new GameObject("CrateRows",
+                    typeof(RectTransform), typeof(VerticalLayoutGroup));
+                go.transform.SetParent(buyColumn, false);
+
+                RectTransform rt = go.GetComponent<RectTransform>();
+                if (buyRows != null)
+                {
+                    rt.anchorMin = buyRows.anchorMin;
+                    rt.anchorMax = buyRows.anchorMax;
+                    rt.pivot = buyRows.pivot;
+                    rt.anchoredPosition = buyRows.anchoredPosition;
+                    rt.sizeDelta = buyRows.sizeDelta;
+                }
+                else
+                {
+                    rt.anchorMin = new Vector2(0.5f, 1f);
+                    rt.anchorMax = new Vector2(0.5f, 1f);
+                    rt.pivot = new Vector2(0.5f, 1f);
+                    rt.anchoredPosition = new Vector2(0f, -62f);
+                    rt.sizeDelta = new Vector2(664f, 580f);
+                }
+
+                VerticalLayoutGroup layout = go.GetComponent<VerticalLayoutGroup>();
+                layout.spacing = 4f;
+                layout.childAlignment = TextAnchor.UpperCenter;
+                layout.childControlWidth = true;
+                layout.childControlHeight = true;
+                layout.childForceExpandWidth = true;
+                layout.childForceExpandHeight = false;
+
+                crateRowsContainer = rt;
+            }
+        }
+
+        for (int i = crateRowsContainer.childCount - 1; i >= 0; i--)
+        {
+            Transform child = crateRowsContainer.GetChild(i);
+            child.SetParent(null, false);
+
+            if (Application.isPlaying) Destroy(child.gameObject);
+            else DestroyImmediate(child.gameObject);
+        }
+
+        crateRows.Clear();
+
+        foreach (RationCrateCatalog.Entry entry in RationCrateCatalog.All)
+            crateRows.Add(CreateCrateRow(crateRowsContainer, entry));
+
+        crateRowsContainer.gameObject.SetActive(false);
+    }
+
+    private CrateRow CreateCrateRow(Transform parent, RationCrateCatalog.Entry entry)
+    {
+        GameObject root = new GameObject("Crate_" + entry.Name,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+        root.transform.SetParent(parent, false);
+
+        LayoutElement layout = root.GetComponent<LayoutElement>();
+        layout.minHeight = 78f;
+        layout.preferredHeight = 78f;
+        layout.flexibleHeight = 0f;
+
+        Image background = root.GetComponent<Image>();
+        background.color = RowColor;
+
+        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", entry.Color);
+        SetRect(swatch.rectTransform, new Vector2(0f, 0.5f), new Vector2(12f, 0f),
+            new Vector2(30f, 30f), new Vector2(0f, 0.5f));
+        swatch.raycastTarget = false;
+
+        TMP_Text name = RuntimeUI.CreateText(root.transform, "Name", entry.Name,
+            20f, Color.white, TextAlignmentOptions.Left);
+        name.fontStyle = FontStyles.Bold;
+        SetRect(name.rectTransform, new Vector2(0f, 1f), new Vector2(50f, -7f),
+            new Vector2(325f, 24f), new Vector2(0f, 1f));
+
+        string countLabel = entry.IngredientCount == 1
+            ? "1 ingredient"
+            : entry.IngredientCount + " ingredients";
+        TMP_Text contents = RuntimeUI.CreateText(root.transform, "Contents",
+            countLabel + " · " + entry.Contents, 13f,
+            new Color(0.66f, 0.74f, 0.70f), TextAlignmentOptions.TopLeft);
+        contents.textWrappingMode = TextWrappingModes.Normal;
+        contents.overflowMode = TextOverflowModes.Ellipsis;
+        SetRect(contents.rectTransform, new Vector2(0f, 1f), new Vector2(50f, -32f),
+            new Vector2(325f, 38f), new Vector2(0f, 1f));
+
+        TMP_Text priceLabel = RuntimeUI.CreateText(root.transform, "Price",
+            "$" + entry.Price, 19f, new Color(0.76f, 0.86f, 0.78f),
+            TextAlignmentOptions.Left);
+        priceLabel.fontStyle = FontStyles.Bold;
+        SetRect(priceLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(386f, 0f),
+            new Vector2(78f, 36f), new Vector2(0f, 0.5f));
+
+        TMP_Text cartCount = RuntimeUI.CreateText(root.transform, "Count", "0",
+            21f, Color.white);
+        cartCount.fontStyle = FontStyles.Bold;
+        SetRect(cartCount.rectTransform, new Vector2(1f, 0.5f), new Vector2(-120f, 0f),
+            new Vector2(52f, 36f), new Vector2(0.5f, 0.5f));
+
+        RuntimeUI.CreateButton(root.transform, "Plus", "+",
+            new Vector2(36f, 32f), new Vector2(-50f, 0f), new Vector2(1f, 0.5f),
+            BuyAccent, () => ChangeCrate(entry, 1));
+
+        RuntimeUI.CreateButton(root.transform, "Minus", "-",
+            new Vector2(36f, 32f), new Vector2(-176f, 0f), new Vector2(1f, 0.5f),
+            new Color(0.31f, 0.28f, 0.25f, 1f), () => ChangeCrate(entry, -1));
+
+        return new CrateRow { Entry = entry, Count = cartCount };
     }
 
     private void BuildSellColumn()
@@ -505,6 +748,20 @@ public class MarketUI : MonoBehaviour
         RefreshAll();
     }
 
+    private void ChangeCrate(RationCrateCatalog.Entry entry, int delta)
+    {
+        if (entry == null) return;
+
+        int count;
+        crateCart.TryGetValue(entry, out count);
+        count = Mathf.Clamp(count + delta, 0, 99);
+
+        if (count <= 0) crateCart.Remove(entry);
+        else crateCart[entry] = count;
+
+        RefreshAll();
+    }
+
     private void ChangeSell(string canonical, int delta)
     {
         if (string.IsNullOrEmpty(canonical)) return;
@@ -523,6 +780,7 @@ public class MarketUI : MonoBehaviour
     private void ClearCarts()
     {
         buyCart.Clear();
+        crateCart.Clear();
         sellCart.Clear();
         RefreshAll();
     }
@@ -548,15 +806,26 @@ public class MarketUI : MonoBehaviour
             row.Count.text = count.ToString();
         }
 
+        foreach (CrateRow row in crateRows)
+        {
+            if (row == null || row.Count == null) continue;
+
+            int count;
+            crateCart.TryGetValue(row.Entry, out count);
+            row.Count.text = count.ToString();
+        }
+
         RebuildSellRows();
 
         int buyTotal = BuyTotal();
+        int crateTotal = CrateTotal();
         int sellTotal = SellTotal();
-        int net = buyTotal - sellTotal;
+        int net = buyTotal + crateTotal - sellTotal;
 
         if (totalsLabel != null)
         {
-            totalsLabel.text = "BUY  $" + buyTotal + "    SELL  $" + sellTotal +
+            totalsLabel.text = "BUY  $" + (buyTotal + crateTotal) +
+                               "    SELL  $" + sellTotal +
                                "    NET  " + (net >= 0 ? "-$" + net : "+$" + (-net));
             totalsLabel.color = net > 0
                 ? new Color(1f, 0.74f, 0.52f)
@@ -630,6 +899,14 @@ public class MarketUI : MonoBehaviour
         return total;
     }
 
+    private int CrateTotal()
+    {
+        int total = 0;
+        foreach (KeyValuePair<RationCrateCatalog.Entry, int> pair in crateCart)
+            total += pair.Key.Price * pair.Value;
+        return total;
+    }
+
     private int SellTotal()
     {
         int total = 0;
@@ -647,10 +924,18 @@ public class MarketUI : MonoBehaviour
         int buyCount = 0;
         foreach (int count in buyCart.Values) buyCount += count;
 
+        int crateUnits = 0;
+        int crateIngredientSlots = 0;
+        foreach (KeyValuePair<RationCrateCatalog.Entry, int> pair in crateCart)
+        {
+            crateUnits += pair.Value;
+            crateIngredientSlots += pair.Key.IngredientCount * pair.Value;
+        }
+
         int sellCount = 0;
         foreach (int count in sellCart.Values) sellCount += count;
 
-        if (buyCount == 0 && sellCount == 0)
+        if (buyCount == 0 && crateUnits == 0 && sellCount == 0)
         {
             ToastUI.Show("Your cart is empty.");
             return;
@@ -663,15 +948,16 @@ public class MarketUI : MonoBehaviour
             return;
         }
 
+        int requiredSlots = buyCount + crateIngredientSlots;
         int freeAfterSales = inventory.FreeBackpackSpace + sellCount;
-        if (buyCount > freeAfterSales)
+        if (requiredSlots > freeAfterSales)
         {
-            ToastUI.Show("Not enough backpack space. Free " + (buyCount - freeAfterSales) +
-                         " slot(s) or sell more.");
+            ToastUI.Show("Not enough backpack space. Free " +
+                         (requiredSlots - freeAfterSales) + " slot(s) or sell more.");
             return;
         }
 
-        int buyTotal = BuyTotal();
+        int buyTotal = BuyTotal() + CrateTotal();
         int sellTotal = SellTotal();
         MoneyManager money = MoneyManager.GetOrCreate();
 
@@ -696,6 +982,26 @@ public class MarketUI : MonoBehaviour
             prefabs[pair.Key] = prefab;
         }
 
+        Dictionary<RationCrateCatalog.Entry, List<GameObject>> cratePrefabs =
+            new Dictionary<RationCrateCatalog.Entry, List<GameObject>>();
+
+        foreach (KeyValuePair<RationCrateCatalog.Entry, int> pair in crateCart)
+        {
+            List<GameObject> ingredients = new List<GameObject>();
+            foreach (string ingredient in pair.Key.Ingredients)
+            {
+                GameObject prefab = IngredientCatalog.LoadPrefab(ingredient);
+                if (prefab == null)
+                {
+                    ToastUI.Show("Missing ingredient prefab: " + ingredient);
+                    return;
+                }
+                ingredients.Add(prefab);
+            }
+
+            cratePrefabs[pair.Key] = ingredients;
+        }
+
         // Sell first so the freed slots can receive the purchased items.
         foreach (KeyValuePair<string, int> pair in sellCart)
             RemoveIngredientCopies(pair.Key, pair.Value);
@@ -715,12 +1021,34 @@ public class MarketUI : MonoBehaviour
                 inventory.AddItemToBackpack(pair.Value);
         }
 
+        foreach (KeyValuePair<RationCrateCatalog.Entry, int> pair in crateCart)
+        {
+            List<GameObject> ingredients = cratePrefabs[pair.Key];
+            for (int crate = 0; crate < pair.Value; crate++)
+            {
+                foreach (GameObject prefab in ingredients)
+                    inventory.AddItemToBackpack(prefab);
+            }
+        }
+
         int spentNet = buyTotal - sellTotal;
-        ToastUI.Show(spentNet >= 0
-            ? "Market: bought " + buyCount + " item(s), sold " + sellCount + "."
-            : "Market: sold " + sellCount + " item(s) for $" + (-spentNet) + ".");
+        if (spentNet >= 0)
+        {
+            string bought = string.Empty;
+            if (crateUnits > 0)
+                bought = crateUnits + " ration crate(s)";
+            if (buyCount > 0)
+                bought += (bought.Length > 0 ? " + " : string.Empty) + buyCount + " item(s)";
+
+            ToastUI.Show("Market: bought " + bought + ", sold " + sellCount + ".");
+        }
+        else
+        {
+            ToastUI.Show("Market: sold " + sellCount + " item(s) for $" + (-spentNet) + ".");
+        }
 
         buyCart.Clear();
+        crateCart.Clear();
         sellCart.Clear();
         RefreshAll();
     }
