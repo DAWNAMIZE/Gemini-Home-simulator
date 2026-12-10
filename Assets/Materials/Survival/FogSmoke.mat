@@ -31,12 +31,12 @@ Material:
     m_Floats:
     - _BurnRadius: 2.4
     - _BurnStrength: 0
-    - _LampAlphaBoost: 0.24
-    - _LampBoost: 1
+    - _LampAlphaBoost: 0.18
+    - _LampBoost: 0.6
     - _NoiseScale: 0.18
     - _NoiseSpeed: 0.05
     m_Colors:
-    - _BurnColor: {r: 1, g: 0.52, b: 0.14, a: 1}
+    - _BurnColor: {r: 1, g: 0.38, b: 0.07, a: 1}
     - _BurnPoint: {r: 0, g: 0, b: 0, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _LampColor: {r: 1, g: 1, b: 1, a: 1}

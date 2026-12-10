@@ -158,9 +158,9 @@ public static class FogFeatureBuilder
         lamp.glowLight = point;
         lamp.flameRoot = flame.gameObject;
         lamp.flameParticles = flame;
-        lamp.beamLength = 11f;
+        lamp.beamLength = 7f;
         lamp.burnRange = 16f;
-        lamp.burnDensityPerSecond = 0.55f;
+        lamp.dissolveSeconds = 2f;
         lamp.fuel = lamp.capacity;
 
         SavePrefab(root, ResourceFolder + "/FireLamp.prefab");
@@ -568,11 +568,11 @@ public static class FogFeatureBuilder
 
         material.SetColor("_Color", Color.white);
         material.SetColor("_LampColor", Color.white);
-        material.SetFloat("_LampBoost", 1.0f);
-        material.SetFloat("_LampAlphaBoost", 0.24f);
+        material.SetFloat("_LampBoost", 0.6f);
+        material.SetFloat("_LampAlphaBoost", 0.18f);
         material.SetFloat("_NoiseScale", 0.18f);
         material.SetFloat("_NoiseSpeed", 0.05f);
-        material.SetColor("_BurnColor", new Color(1f, 0.52f, 0.14f, 1f));
+        material.SetColor("_BurnColor", new Color(1f, 0.38f, 0.07f, 1f));
         material.SetFloat("_BurnRadius", 2.4f);
         material.SetFloat("_BurnStrength", 0f);
 
@@ -606,11 +606,12 @@ public static class FogFeatureBuilder
         Texture smoke = AssetDatabase.LoadAssetAtPath<Texture>(SmokeTexturePath);
         if (smoke != null) material.SetTexture("_MainTex", smoke);
 
-        material.SetColor("_Color", new Color(1f, 0.72f, 0.38f, 1f));
-        material.SetFloat("_Intensity", 0.3f);
+        material.SetColor("_Color", new Color(1f, 0.62f, 0.28f, 1f));
+        material.SetFloat("_Intensity", 0.5f);
         material.SetFloat("_NoiseScale", 1.3f);
         material.SetFloat("_ScrollSpeed", 0.2f);
         material.SetFloat("_Pulse", 0.15f);
+        material.SetFloat("_Contact", 0f);
 
         EditorUtility.SetDirty(material);
         return material;

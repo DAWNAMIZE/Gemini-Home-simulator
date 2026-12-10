@@ -6,12 +6,12 @@ Shader "Survival/FogParticles"
         _Color ("Tint", Color) = (1, 1, 1, 1)
 
         [HDR] _LampColor ("Lamp Tint", Color) = (1, 1, 1, 1)
-        _LampBoost ("Lamp Brightness", Float) = 1.0
-        _LampAlphaBoost ("Lamp Alpha Boost", Range(0, 1)) = 0.24
+        _LampBoost ("Lamp Brightness", Float) = 0.6
+        _LampAlphaBoost ("Lamp Alpha Boost", Range(0, 1)) = 0.18
         _NoiseScale ("Beam Noise Scale", Float) = 0.18
         _NoiseSpeed ("Beam Noise Speed", Float) = 0.05
 
-        [HDR] _BurnColor ("Burn Color", Color) = (1, 0.52, 0.14, 1)
+        [HDR] _BurnColor ("Burn Color", Color) = (1, 0.38, 0.07, 1)
         _BurnRadius ("Burn Radius", Float) = 2.4
         _BurnStrength ("Burn Strength", Range(0, 2)) = 0
         _BurnPoint ("Burn Point", Vector) = (0, 0, 0, 0)
@@ -64,6 +64,7 @@ Shader "Survival/FogParticles"
             float _FogLampCosOuter;
             float _FogLampActive;
             float _FogLampIntensity;
+            float _FogLampAgitation;
 
             struct appdata_t
             {
@@ -114,32 +115,53 @@ Shader "Survival/FogParticles"
                 attenuation *= attenuation;
                 float nearFade = smoothstep(0.2, 1.1, lampDistance);
 
-                float noiseSample = tex2D(
-                    _MainTex,
-                    i.worldPos.xz * _NoiseScale +
-                    float2(_Time.y * _NoiseSpeed, -_Time.y * _NoiseSpeed)).a;
-                float beamNoise = lerp(0.55, 1.0, noiseSample);
+                float agitation = saturate(_FogLampAgitation);
+                float2 noiseUV = i.worldPos.xz * _NoiseScale +
+                    float2(_Time.y * (_NoiseSpeed + agitation * 0.45),
+                           -_Time.y * (_NoiseSpeed + agitation * 0.36));
+                noiseUV += float2(
+                    sin(i.worldPos.y * 3.6 + _Time.y * 17.0),
+                    cos(i.worldPos.y * 3.1 - _Time.y * 15.0)) *
+                    0.08 * agitation;
 
-                float lamp = cone * attenuation * nearFade * beamNoise *
+                float noiseSample = tex2D(_MainTex, noiseUV).a;
+                float beamNoise = lerp(0.55, 1.0, noiseSample);
+                beamNoise *= lerp(1.0, 0.68 + 0.85 * noiseSample, agitation);
+
+                // The lit fog boils while the beam is burning it.
+                float boil = 1.0 + agitation * 0.22 *
+                    sin(_Time.y * 23.0 + lampDistance * 6.0 +
+                        noiseSample * 9.0);
+
+                float lamp = cone * attenuation * nearFade * beamNoise * boil *
                              _FogLampActive * _FogLampIntensity;
 
                 color += _LampColor.rgb * _FogLampColor.rgb * lamp * _LampBoost;
                 alpha = saturate(alpha + lamp * _LampAlphaBoost);
 
                 // ---- Burn impact -----------------------------------------------
+                float burnRadius = max(_BurnRadius, 0.01);
                 float burnDistance = distance(i.worldPos, _BurnPoint.xyz);
-                float burnMask = saturate(1.0 - burnDistance / max(_BurnRadius, 0.01));
+                float burnT = saturate(burnDistance / burnRadius);
+
+                float burnMask = 1.0 - burnT;
                 burnMask = burnMask * burnMask * (3.0 - 2.0 * burnMask);
 
-                float core = saturate(1.0 - burnDistance /
-                                      max(_BurnRadius * 0.32, 0.01));
-                float flicker = 0.8 + 0.2 * sin(_Time.y * 28.0 + burnDistance * 24.0);
+                // Clear the fog at the focus point and leave a hot, flickering
+                // rim of embers around the hole.
+                float coreHole = 1.0 - smoothstep(0.0, 0.42, burnT);
+                float hotRim = smoothstep(0.05, 0.38, burnT) *
+                               (1.0 - smoothstep(0.55, 1.0, burnT));
+                float flicker = 0.75 + 0.25 *
+                    sin(_Time.y * 28.0 + burnDistance * 24.0);
+                flicker *= 1.0 + agitation * 0.4 *
+                    sin(_Time.y * 43.0 + burnDistance * 17.0);
 
                 color += _BurnColor.rgb *
-                         (burnMask * 1.2 + core * 2.2) *
+                         (hotRim * 2.4 + burnMask * 0.8) *
                          _BurnStrength * flicker;
-                alpha = saturate(alpha +
-                    (burnMask * 0.35 + core * 0.25) * _BurnStrength);
+                alpha = saturate(alpha - coreHole * 0.65 * _BurnStrength);
+                alpha = saturate(alpha + hotRim * 0.18 * _BurnStrength);
 
                 return fixed4(color, alpha);
             }

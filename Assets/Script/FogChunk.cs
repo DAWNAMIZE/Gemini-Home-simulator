@@ -201,6 +201,21 @@ public class FogChunk : MonoBehaviour
     /// <summary>False once the fog has thinned enough to walk through.</summary>
     public bool IsSolid => solid != null && solid.enabled;
 
+    /// <summary>Remaining density as a fraction of the starting density.</summary>
+    public float DensityNormalized =>
+        maxDensity > 0f ? Mathf.Clamp01(density / maxDensity) : 0f;
+
+    /// <summary>
+    /// Burns a fraction of the chunk's starting density. The lamp uses this
+    /// so a full chunk always dissolves in the same amount of time even if a
+    /// designer changes the starting density.
+    /// </summary>
+    public void BurnFraction(float fractionOfMax, Vector3 impactPoint)
+    {
+        if (fractionOfMax <= 0f) return;
+        Burn(maxDensity * fractionOfMax, impactPoint);
+    }
+
     /// <summary>Called every frame by a lit lamp that is focused on the fog.</summary>
     public void Burn(float amount, Vector3 impactPoint)
     {
@@ -255,6 +270,9 @@ public class FogChunk : MonoBehaviour
 
         if (burnEffect != null) burnEffect.SetActive(false);
 
-        Destroy(gameObject, 1.8f);
+        // The fog is already scaled down to a wisp at zero density, so a short
+        // grace period is enough to hide the last particles without making
+        // the dissolve feel slow.
+        Destroy(gameObject, 0.2f);
     }
 }

@@ -21,20 +21,32 @@ public class FireLamp : MonoBehaviour
     [Header("Beam")]
     public Transform beamRoot;
     [Tooltip("Longest visible beam length in world metres.")]
-    public float beamLength = 11f;
+    public float beamLength = 7f;
 
     [Tooltip("How far the lamp can burn fog.")]
     public float burnRange = 16f;
 
-    [Tooltip("Fog density removed per second while focused.")]
-    public float burnDensityPerSecond = 0.55f;
+    [Tooltip("Seconds of focused light needed to dissolve a full fog chunk.")]
+    public float dissolveSeconds = 2f;
+
+    [Header("Fog Contact")]
+    [Tooltip("How quickly the beam reacts when it starts or stops hitting fog.")]
+    public float contactBlendSpeed = 12f;
+
+    [Tooltip("Extra lamp flicker while the light is burning fog.")]
+    public float contactFlicker = 0.25f;
 
     private float baseIntensity;
+    private float baseGlowIntensity;
     private float flickerSeed;
     private Camera aimCamera;
     private Vector3 aimPoint;
     private Vector3 aimOrigin;
     private Vector3 aimForward = Vector3.forward;
+    private float fogContact;
+    private float fogContactTarget;
+    private MeshRenderer beamRenderer;
+    private MaterialPropertyBlock beamBlock;
 
     private static readonly int FogLampPositionId =
         Shader.PropertyToID("_FogLampPosition");
@@ -52,6 +64,10 @@ public class FireLamp : MonoBehaviour
         Shader.PropertyToID("_FogLampIntensity");
     private static readonly int FogLampColorId =
         Shader.PropertyToID("_FogLampColor");
+    private static readonly int FogLampAgitationId =
+        Shader.PropertyToID("_FogLampAgitation");
+    private static readonly int BeamContactId =
+        Shader.PropertyToID("_Contact");
 
     public bool IsEquipped { get; private set; }
     public bool IsLit { get; private set; }
@@ -69,13 +85,23 @@ public class FireLamp : MonoBehaviour
             spotLight.enabled = false;
         }
 
+        baseGlowIntensity = glowLight != null ? glowLight.intensity : 1.4f;
+        if (glowLight != null) glowLight.enabled = false;
+
         if (beamRoot == null)
         {
             Transform found = transform.Find("Beam");
             if (found != null) beamRoot = found;
         }
 
-        if (beamRoot != null) beamRoot.gameObject.SetActive(false);
+        if (beamRoot != null)
+        {
+            beamRenderer = beamRoot.GetComponent<MeshRenderer>();
+            if (beamRenderer == null)
+                beamRenderer = beamRoot.GetComponentInChildren<MeshRenderer>(true);
+            beamBlock = new MaterialPropertyBlock();
+            beamRoot.gameObject.SetActive(false);
+        }
         if (flameRoot != null) flameRoot.SetActive(false);
         flickerSeed = Random.value * 100f;
 
@@ -117,6 +143,17 @@ public class FireLamp : MonoBehaviour
         }
 
         IsLit = lit;
+
+        if (!lit)
+        {
+            fogContact = 0f;
+            fogContactTarget = 0f;
+            if (beamRenderer != null && beamBlock != null)
+            {
+                beamBlock.SetFloat(BeamContactId, 0f);
+                beamRenderer.SetPropertyBlock(beamBlock);
+            }
+        }
 
         if (spotLight != null) spotLight.enabled = lit;
         if (glowLight != null) glowLight.enabled = lit;
@@ -165,20 +202,40 @@ public class FireLamp : MonoBehaviour
             return;
         }
 
+        UpdateAim();
+
+        bool burningFog = BurnFog();
+        fogContactTarget = burningFog ? 1f : 0f;
+
+        float contactBlend = 1f - Mathf.Exp(
+            -Mathf.Max(0.1f, contactBlendSpeed) * Time.deltaTime);
+        fogContact = Mathf.Lerp(fogContact, fogContactTarget, contactBlend);
+        if (fogContact < 0.001f) fogContact = 0f;
+
         // Soft candle-like flicker. It only changes the light brightness, not
-        // the burn range, so aiming stays predictable.
+        // the burn range, so aiming stays predictable. Contact with fog adds
+        // a faster, more agitated flutter.
         float flicker = 1f;
         if (spotLight != null)
         {
             float noise = Mathf.PerlinNoise(flickerSeed, Time.time * 7f);
             flicker = Mathf.Lerp(0.90f, 1.06f, noise);
+
+            if (fogContact > 0.001f)
+            {
+                float agitation = Mathf.PerlinNoise(
+                    flickerSeed + 31.7f, Time.time * 26f) - 0.5f;
+                flicker += agitation * contactFlicker * fogContact;
+            }
+
             spotLight.intensity = baseIntensity * flicker;
         }
 
-        UpdateAim();
+        if (glowLight != null)
+            glowLight.intensity = baseGlowIntensity * flicker;
+
         UpdateBeam();
         UpdateShaderGlobals(flicker);
-        BurnFog();
     }
 
     /// <summary>
@@ -254,6 +311,7 @@ public class FireLamp : MonoBehaviour
         Shader.SetGlobalFloat(FogLampActiveId,
             IsLit && IsEquipped ? 1f : 0f);
         Shader.SetGlobalFloat(FogLampIntensityId, Mathf.Max(0f, intensity));
+        Shader.SetGlobalFloat(FogLampAgitationId, fogContact);
         Shader.SetGlobalColor(FogLampColorId,
             spotLight != null ? spotLight.color : new Color(1f, 0.7f, 0.34f));
     }
@@ -262,15 +320,16 @@ public class FireLamp : MonoBehaviour
     {
         Shader.SetGlobalFloat(FogLampActiveId, 0f);
         Shader.SetGlobalFloat(FogLampIntensityId, 0f);
+        Shader.SetGlobalFloat(FogLampAgitationId, 0f);
     }
 
     private float BeamHalfAngle()
     {
-        if (spotLight == null) return 13f;
+        if (spotLight == null) return 9f;
 
         return spotLight.innerSpotAngle > 0.01f
-            ? spotLight.innerSpotAngle * 0.5f
-            : spotLight.spotAngle * 0.35f;
+            ? spotLight.innerSpotAngle * 0.35f
+            : spotLight.spotAngle * 0.2f;
     }
 
     /// <summary>
@@ -282,6 +341,8 @@ public class FireLamp : MonoBehaviour
     private void UpdateBeam()
     {
         if (beamRoot == null) return;
+        if (beamRenderer == null)
+            beamRenderer = beamRoot.GetComponent<MeshRenderer>();
 
         float halfAngle = Mathf.Clamp(BeamHalfAngle(), 4f, 55f);
         float tanHalf = Mathf.Tan(Mathf.Deg2Rad * halfAngle);
@@ -319,6 +380,13 @@ public class FireLamp : MonoBehaviour
             radius / scaleX,
             radius / scaleY,
             length / scaleZ);
+
+        if (beamRenderer != null)
+        {
+            if (beamBlock == null) beamBlock = new MaterialPropertyBlock();
+            beamBlock.SetFloat(BeamContactId, fogContact);
+            beamRenderer.SetPropertyBlock(beamBlock);
+        }
     }
 
     private float ClampBeamLength(Vector3 origin, Vector3 forward,
@@ -361,11 +429,12 @@ public class FireLamp : MonoBehaviour
         return Mathf.Max(0.45f, hit.distance);
     }
 
-    private void BurnFog()
+    private bool BurnFog()
     {
         Vector3 origin = aimOrigin;
         Vector3 forward = aimForward;
         float range = Mathf.Max(0.5f, burnRange);
+        bool burned = false;
 
         // Iterate backwards because a fully burned chunk removed itself from
         // the static list when it was destroyed.
@@ -395,7 +464,12 @@ public class FireLamp : MonoBehaviour
                 }
             }
 
-            chunk.Burn(Mathf.Max(0f, burnDensityPerSecond) * Time.deltaTime, point);
+            float fraction = Time.deltaTime /
+                Mathf.Max(0.1f, dissolveSeconds);
+            chunk.BurnFraction(fraction, point);
+            burned = true;
         }
+
+        return burned;
     }
 }

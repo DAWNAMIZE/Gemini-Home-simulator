@@ -3,11 +3,12 @@ Shader "Survival/LampBeam"
     Properties
     {
         _MainTex ("Noise", 2D) = "white" {}
-        [HDR] _Color ("Beam Color", Color) = (1, 0.68, 0.32, 1)
-        _Intensity ("Intensity", Float) = 0.3
+        [HDR] _Color ("Beam Color", Color) = (1, 0.62, 0.28, 1)
+        _Intensity ("Intensity", Float) = 0.5
         _NoiseScale ("Noise Scale", Float) = 1.3
         _ScrollSpeed ("Scroll Speed", Float) = 0.2
         _Pulse ("Pulse", Range(0, 1)) = 0.15
+        _Contact ("Fog Contact", Range(0, 1)) = 0
     }
 
     SubShader
@@ -39,6 +40,7 @@ Shader "Survival/LampBeam"
             float _NoiseScale;
             float _ScrollSpeed;
             float _Pulse;
+            float _Contact;
 
             struct appdata_t
             {
@@ -76,27 +78,52 @@ Shader "Survival/LampBeam"
 
                 // Fade along the beam: brightest near the lantern, gone at the
                 // far tip. The small near fade hides the cone's open base.
-                float along = pow(saturate(1.0 - i.texcoord.y), 2.6);
-                float nearFade = smoothstep(0.05, 0.24, i.texcoord.y);
+                float along = pow(saturate(1.0 - i.texcoord.y), 3.2);
+                float nearFade = smoothstep(0.06, 0.30, i.texcoord.y);
+
+                // The beam gets restless wherever it touches fog: its noise
+                // warps, breaks into streaks and flares hot at the far tip.
+                float contact = saturate(_Contact);
+                float burnZone = contact * saturate(i.texcoord.y);
+
+                float2 boil = float2(
+                    sin(i.texcoord.y * 31.0 - _Time.y * 12.0 +
+                        i.texcoord.x * 17.0),
+                    cos(i.texcoord.y * 26.0 + _Time.y * 10.0 +
+                        i.texcoord.x * 13.0));
+                float2 uv = i.texcoord + boil * 0.045 * burnZone;
 
                 float noiseA = tex2D(
                     _MainTex,
-                    float2(i.texcoord.x * _NoiseScale,
-                           i.texcoord.y * _NoiseScale * 0.5 -
+                    float2(uv.x * _NoiseScale,
+                           uv.y * _NoiseScale * 0.5 -
                            _Time.y * _ScrollSpeed)).a;
                 float noiseB = tex2D(
                     _MainTex,
-                    float2(i.texcoord.x * _NoiseScale * 1.7 + 0.31,
-                           i.texcoord.y * _NoiseScale * 0.8 -
+                    float2(uv.x * _NoiseScale * 1.7 + 0.31,
+                           uv.y * _NoiseScale * 0.8 -
                            _Time.y * _ScrollSpeed * 0.62)).a;
                 float noise = lerp(0.8, 1.0,
                     saturate(noiseA * 0.5 + noiseB * 0.5));
 
+                float stir = lerp(1.0,
+                    saturate(noiseA * 1.45 + noiseB * 0.35), burnZone);
+                float contactGlow = burnZone *
+                    saturate(0.55 + 0.45 * sin(
+                        _Time.y * 29.0 + i.texcoord.x * 23.0));
+
                 float pulse = 1.0 - _Pulse *
                     (0.5 + 0.5 * sin(_Time.y * 9.0));
+                pulse *= 1.0 + contact * 0.26 *
+                    sin(_Time.y * 33.0 + i.texcoord.x * 11.0);
 
-                float alpha = _Intensity * edge * along * nearFade * noise * pulse;
-                return fixed4(_Color.rgb * _Color.a, alpha);
+                float alpha = _Intensity * edge * along * nearFade * noise *
+                              pulse * stir;
+                alpha += contactGlow * 0.07;
+
+                float3 tint = _Color.rgb *
+                    (1.0 + contactGlow * 0.18 + contact * 0.06);
+                return fixed4(tint * _Color.a, alpha);
             }
             ENDCG
         }
