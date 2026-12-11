@@ -14,7 +14,30 @@ public class MobilePlayerController : MonoBehaviour
     public float deceleration = 14f;
     [Tooltip("Extra easing time for starts and stops. Higher feels smoother.")]
     [Range(0f, 0.25f)] public float movementSmoothTime = 0.06f;
+    [Tooltip("Horizontal control while airborne. 1 = full control.")]
+    [Range(0f, 1f)] public float airControl = 0.65f;
     public float gravity = -20f;
+
+    [Header("Jump")]
+    [Tooltip("Peak height of a jump in metres.")]
+    public float jumpHeight = 1.35f;
+    [Tooltip("Grace period after leaving a ledge during which a jump still works.")]
+    public float coyoteTime = 0.12f;
+    [Tooltip("How early a jump press is remembered before landing.")]
+    public float jumpBufferTime = 0.12f;
+    [Tooltip("Extra downward gravity for a snappier arc.")]
+    public float fallGravityMultiplier = 1.7f;
+    public float terminalVelocity = -30f;
+
+    [Header("Dash")]
+    public float dashSpeed = 18f;
+    public float dashDuration = 0.16f;
+    public float dashCooldown = 0.85f;
+    [Tooltip("Fraction of dash speed kept at the end so it blends into running.")]
+    [Range(0f, 1f)] public float dashEndSpeed = 0.35f;
+    [Tooltip("Camera field-of-view punch while dashing, in degrees.")]
+    public float dashFovKick = 5f;
+    public float dashFovReturnSpeed = 8f;
 
     [Header("Look")]
     public float lookSensitivity = 120f;
@@ -51,8 +74,13 @@ public class MobilePlayerController : MonoBehaviour
 
     // Movement Variables
     private Vector3 currentVelocity;
-    private Vector3 velocitySmooth;
     private float verticalVelocity;
+    private float coyoteTimer;
+    private float jumpBufferTimer;
+    private float dashTimer;
+    private float dashCooldownTimer;
+    private Vector3 dashDirection;
+    private float dashFov;
 
     // Look Variables
     private float xRotation;
@@ -97,14 +125,49 @@ public class MobilePlayerController : MonoBehaviour
     {
         // The game-over screen freezes time, but keep the controller quiet too.
         if (PlayerVitals.instance != null && PlayerVitals.instance.isDead) return;
+        if (Time.timeScale <= 0f) return;
+
+        float deltaTime = Time.deltaTime;
 
         // Look first so movement follows this frame's facing direction.
         HandleLook();
-        HandleMovement();
-        UpdateRecoil(Time.deltaTime);
+        HandleJumpAndDashInput(deltaTime);
+        HandleMovement(deltaTime);
+        UpdateRecoil(deltaTime);
+        UpdateCameraFov(deltaTime);
     }
 
-    void HandleMovement()
+    private void HandleJumpAndDashInput(float deltaTime)
+    {
+        dashCooldownTimer = Mathf.Max(0f, dashCooldownTimer - deltaTime);
+        jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - deltaTime);
+
+        if (inputManager == null) return;
+
+        if (inputManager.JumpPressed)
+            jumpBufferTimer = jumpBufferTime;
+
+        if (inputManager.DashPressed)
+            TryStartDash();
+    }
+
+    private void TryStartDash()
+    {
+        if (dashTimer > 0f || dashCooldownTimer > 0f) return;
+
+        // Dash toward the stick if it is pushed, otherwise straight ahead.
+        Vector2 input = inputManager != null ? inputManager.MoveInput : Vector2.zero;
+        Vector3 direction = transform.right * input.x + transform.forward * input.y;
+        if (direction.sqrMagnitude < 0.01f)
+            direction = transform.forward;
+
+        dashDirection = direction.normalized;
+        dashTimer = dashDuration;
+        dashCooldownTimer = dashCooldown;
+        dashFov = dashFovKick;
+    }
+
+    void HandleMovement(float deltaTime)
     {
         // Reads ONLY from the Left UI Joystick
         Vector2 input = Vector2.zero;
@@ -115,29 +178,67 @@ public class MobilePlayerController : MonoBehaviour
 
         // Calculate movement relative to player orientation
         Vector3 moveDirection = transform.right * input.x + transform.forward * input.y;
-        Vector3 targetVelocity = moveDirection * maxMoveSpeed;
+        if (moveDirection.sqrMagnitude > 1f)
+            moveDirection.Normalize();
 
-        // Smooth the velocity with a frame-rate independent easing time. The
-        // extra smoothing keeps starts and stops from snapping on touch input.
-        float currentAccel = (input.sqrMagnitude > 0.01f) ? acceleration : deceleration;
-        float smoothTime = 1f / Mathf.Max(0.01f, currentAccel) + movementSmoothTime;
-        currentVelocity = Vector3.SmoothDamp(
-            currentVelocity, targetVelocity, ref velocitySmooth,
-            smoothTime, Mathf.Infinity, Time.deltaTime);
+        bool hasInput = input.sqrMagnitude > 0.01f;
+        bool grounded = controller.isGrounded;
 
-        // Apply Gravity
-        if (controller.isGrounded)
+        if (dashTimer > 0f)
         {
-            verticalVelocity = -2f;
+            // Full speed on the first frame, then ease out so the burst blends
+            // into the player's normal run instead of stopping dead.
+            float progress = 1f - Mathf.Clamp01(dashTimer / Mathf.Max(0.0001f, dashDuration));
+            float eased = progress * progress * (3f - 2f * progress);
+            float speed = Mathf.Lerp(dashSpeed, dashSpeed * dashEndSpeed, eased);
+            currentVelocity = dashDirection * speed;
+            dashTimer = Mathf.Max(0f, dashTimer - deltaTime);
         }
         else
         {
-            verticalVelocity += gravity * Time.deltaTime;
+            // Exponential smoothing is frame-rate independent and never
+            // overshoots, so starts, stops and direction changes stay smooth.
+            Vector3 targetVelocity = moveDirection * maxMoveSpeed;
+            float response = hasInput ? acceleration : deceleration;
+            if (!grounded) response *= airControl;
+
+            float smoothTime = 1f / Mathf.Max(0.01f, response) + movementSmoothTime;
+            float blend = 1f - Mathf.Exp(-deltaTime / Mathf.Max(0.0001f, smoothTime));
+            currentVelocity = Vector3.Lerp(currentVelocity, targetVelocity, blend);
         }
 
+        // Ground stick and jump timing. Coyote time and a jump buffer make
+        // taps near ledges and landings feel reliable instead of eaten.
+        if (grounded)
+        {
+            if (verticalVelocity < 0f) verticalVelocity = -2f;
+            coyoteTimer = coyoteTime;
+        }
+        else
+        {
+            coyoteTimer = Mathf.Max(0f, coyoteTimer - deltaTime);
+        }
+
+        if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+        {
+            verticalVelocity = Mathf.Sqrt(
+                2f * Mathf.Abs(gravity) * Mathf.Max(0.1f, jumpHeight));
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+        }
+
+        // Falling gets extra gravity for a snappier, less floaty arc.
+        float appliedGravity = verticalVelocity < 0f
+            ? gravity * fallGravityMultiplier
+            : gravity;
+        verticalVelocity = Mathf.Max(terminalVelocity, verticalVelocity + appliedGravity * deltaTime);
+
         Vector3 finalVelocity = currentVelocity + (Vector3.up * verticalVelocity);
-        controller.Move(finalVelocity * Time.deltaTime);
+        controller.Move(finalVelocity * deltaTime);
     }
+
+    /// <summary>True when a dash can be started (used to dim the UI button).</summary>
+    public bool CanDash => dashTimer <= 0f && dashCooldownTimer <= 0f;
 
     void HandleLook()
     {
@@ -205,9 +306,15 @@ public class MobilePlayerController : MonoBehaviour
 
         float fovLerp = 1f - Mathf.Exp(-recoilFovReturnSpeed * deltaTime);
         recoilFov = Mathf.Lerp(recoilFov, 0f, fovLerp);
+    }
 
-        if (playerCamera != null)
-            playerCamera.fieldOfView = baseFieldOfView - recoilFov;
+    private void UpdateCameraFov(float deltaTime)
+    {
+        if (playerCamera == null) return;
+
+        dashFov = Mathf.Lerp(
+            dashFov, 0f, 1f - Mathf.Exp(-dashFovReturnSpeed * deltaTime));
+        playerCamera.fieldOfView = baseFieldOfView + dashFov - recoilFov;
     }
 
     public void Interact()

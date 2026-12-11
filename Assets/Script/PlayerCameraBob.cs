@@ -10,6 +10,8 @@ public class PlayerCameraBob : MonoBehaviour
     public float referenceSpeed = 4.5f;
     [Tooltip("Overall strength of the bob. Lower values keep the camera calmer.")]
     [Range(0f, 1f)] public float bobStrength = 0.72f;
+    [Tooltip("Match the bob reference speed to the player controller's top speed.")]
+    public bool scaleWithPlayerSpeed = true;
     public Transform playerBody; // The root object that actually moves
 
     [Header("Footstep Audio")]
@@ -30,6 +32,17 @@ public class PlayerCameraBob : MonoBehaviour
         if (playerBody != null) 
         {
             lastPlayerPos = playerBody.position;
+
+            // The controller's top speed is usually higher than the old 4.5
+            // reference, which pinned the bob at full strength. Match it so
+            // walking and sprinting read as different intensities.
+            if (scaleWithPlayerSpeed)
+            {
+                MobilePlayerController controller =
+                    playerBody.GetComponent<MobilePlayerController>();
+                if (controller != null)
+                    referenceSpeed = Mathf.Max(referenceSpeed, controller.maxMoveSpeed);
+            }
         }
     }
 

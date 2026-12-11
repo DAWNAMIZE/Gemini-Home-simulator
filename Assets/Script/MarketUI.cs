@@ -469,7 +469,7 @@ public class MarketUI : MonoBehaviour
             cratesTab = RuntimeUI.CreateButton(tabsGo.transform,
                 "CratesTab", "RATION CRATES", new Vector2(168f, 32f),
                 new Vector2(84f, 0f), new Vector2(0.5f, 0.5f),
-                new Color(0.22f, 0.25f, 0.23f, 1f), () => SetBuyTab(true));
+                new Color(0.10f, 0.14f, 0.13f, 1f), () => SetBuyTab(true));
         }
 
         ingredientsTabImage = ingredientsTab.GetComponent<Image>();
@@ -489,8 +489,9 @@ public class MarketUI : MonoBehaviour
             crateRowsContainer.gameObject.SetActive(crates);
 
         Color active = BuyAccent;
-        Color inactive = new Color(0.22f, 0.25f, 0.23f, 1f);
-        Color inactiveText = new Color(0.70f, 0.76f, 0.72f, 1f);
+        Color inactive = new Color(0.10f, 0.14f, 0.13f, 1f);
+        Color inactiveText = new Color(0.80f, 0.86f, 0.82f, 1f);
+        Color activeText = new Color(0.04f, 0.07f, 0.05f, 1f);
 
         if (ingredientsTabImage != null)
             ingredientsTabImage.color = crates ? inactive : active;
@@ -498,9 +499,9 @@ public class MarketUI : MonoBehaviour
             cratesTabImage.color = crates ? active : inactive;
 
         if (ingredientsTabLabel != null)
-            ingredientsTabLabel.color = crates ? inactiveText : Color.white;
+            ingredientsTabLabel.color = crates ? inactiveText : activeText;
         if (cratesTabLabel != null)
-            cratesTabLabel.color = crates ? Color.white : inactiveText;
+            cratesTabLabel.color = crates ? activeText : inactiveText;
     }
 
     /// <summary>
