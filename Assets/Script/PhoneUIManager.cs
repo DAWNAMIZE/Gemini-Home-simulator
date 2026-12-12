@@ -140,13 +140,13 @@ public class PhoneUIManager : MonoBehaviour
 
         if (tutorialPanel != null)
         {
-            if (mobileHUD != null) mobileHUD.SetActive(false); 
             tutorialPanel.SetActive(true);
             Time.timeScale = 0f; 
+            SetTutorialHudVisible(false);
         }
         else
         {
-            if (mobileHUD != null) mobileHUD.SetActive(true);
+            SetTutorialHudVisible(true);
         }
         
         if (interactButton != null) interactButton.SetActive(true); 
@@ -1131,9 +1131,29 @@ public class PhoneUIManager : MonoBehaviour
     public void CloseTutorial()
     {
         if (tutorialPanel != null) tutorialPanel.SetActive(false);
-        if (mobileHUD != null) mobileHUD.SetActive(true);
+
+        // Bring the normal HUD back only after the tutorial overlay is gone.
+        SetTutorialHudVisible(true);
+
         // PlayerInteract owns the interact button visibility so it only shows
         // when the player is actually aiming at something usable.
         Time.timeScale = 1f; 
+    }
+
+    /// <summary>
+    /// The tutorial is a full-screen overlay, so the mobile HUD, money panel
+    /// and backpack button are all hidden together until the player starts.
+    /// </summary>
+    private void SetTutorialHudVisible(bool visible)
+    {
+        if (mobileHUD != null) mobileHUD.SetActive(visible);
+
+        MoneyManager wallet = MoneyManager.instance;
+        if (wallet == null && !visible) wallet = MoneyManager.GetOrCreate();
+        if (wallet != null) wallet.SetHudVisible(visible);
+
+        IngredientBagUI bag = IngredientBagUI.instance;
+        if (bag == null && !visible) bag = IngredientBagUI.GetOrCreate();
+        if (bag != null) bag.SetHudVisible(visible);
     }
 }

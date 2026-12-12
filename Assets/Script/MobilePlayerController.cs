@@ -36,14 +36,28 @@ public class MobilePlayerController : MonoBehaviour
     [Tooltip("Fraction of dash speed kept at the end so it blends into running.")]
     [Range(0f, 1f)] public float dashEndSpeed = 0.35f;
     [Tooltip("Camera field-of-view punch while dashing, in degrees.")]
-    public float dashFovKick = 5f;
-    public float dashFovReturnSpeed = 8f;
+    public float dashFovKick = 8f;
+    public float dashFovReturnSpeed = 7f;
+    [Tooltip("Camera roll while dashing sideways, in degrees. Leans into the dash.")]
+    public float dashTilt = 7f;
+    [Tooltip("How quickly the camera rolls into a dash.")]
+    public float dashTiltAttackSpeed = 28f;
+    [Tooltip("How quickly the dash roll settles back to level.")]
+    public float dashTiltReturnSpeed = 7f;
+    [Tooltip("Downward camera dip at the start of a dash, in degrees.")]
+    public float dashPitchKick = 2.2f;
+    [Tooltip("How quickly the dash dip springs back.")]
+    public float dashPitchReturnSpeed = 9f;
+    [Tooltip("Camera shake angle during the dash, in degrees.")]
+    public float dashShakeAngle = 0.45f;
+    public float dashShakeFrequency = 32f;
 
     [Header("Look")]
     public float lookSensitivity = 120f;
-    public float lookSmoothTime = 0.04f;
-    [Tooltip("Extra smoothing on camera pitch and body yaw. Higher feels steadier.")]
-    [Range(0f, 0.2f)] public float rotationSmoothTime = 0.045f;
+    [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
+    public float lookSmoothTime = 0.014f;
+    [Tooltip("Extra smoothing on camera pitch and body yaw. Lower values feel sharper.")]
+    [Range(0f, 0.2f)] public float rotationSmoothTime = 0.02f;
     public float maxLookAngle = 80f;
 
     [Header("Recoil")]
@@ -81,6 +95,16 @@ public class MobilePlayerController : MonoBehaviour
     private float dashCooldownTimer;
     private Vector3 dashDirection;
     private float dashFov;
+
+    // Dash camera feel. The FOV punch already existed; these add a short roll
+    // and dip so a dash reads as a physical burst, not just a speed change.
+    private float dashEffectTimer;
+    private float dashRoll;
+    private float dashRollTarget;
+    private float dashPitchOffset;
+    private float dashShakeRoll;
+    private float dashShakePitch;
+    private float dashShakeYaw;
 
     // Look Variables
     private float xRotation;
@@ -134,6 +158,7 @@ public class MobilePlayerController : MonoBehaviour
         HandleJumpAndDashInput(deltaTime);
         HandleMovement(deltaTime);
         UpdateRecoil(deltaTime);
+        UpdateDashCameraEffect(deltaTime);
         UpdateCameraFov(deltaTime);
     }
 
@@ -165,6 +190,11 @@ public class MobilePlayerController : MonoBehaviour
         dashTimer = dashDuration;
         dashCooldownTimer = dashCooldown;
         dashFov = dashFovKick;
+
+        // Lean into a sideways dash and add a quick dip at the start.
+        dashRollTarget = -input.x * dashTilt;
+        dashPitchOffset = dashPitchKick;
+        dashEffectTimer = dashDuration;
     }
 
     void HandleMovement(float deltaTime)
@@ -281,7 +311,9 @@ public class MobilePlayerController : MonoBehaviour
             smoothTime, Mathf.Infinity, Time.deltaTime);
 
         cameraHolder.localRotation = Quaternion.Euler(
-            smoothedPitch + recoilPitch, recoilYaw, 0f);
+            smoothedPitch + recoilPitch + dashPitchOffset + dashShakePitch,
+            recoilYaw + dashShakeYaw,
+            dashRoll + dashShakeRoll);
         transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
     }
 
@@ -306,6 +338,33 @@ public class MobilePlayerController : MonoBehaviour
 
         float fovLerp = 1f - Mathf.Exp(-recoilFovReturnSpeed * deltaTime);
         recoilFov = Mathf.Lerp(recoilFov, 0f, fovLerp);
+    }
+
+    private void UpdateDashCameraEffect(float deltaTime)
+    {
+        if (deltaTime <= 0f) return;
+
+        dashEffectTimer = Mathf.Max(0f, dashEffectTimer - deltaTime);
+        bool active = dashEffectTimer > 0f;
+
+        // Roll into the dash quickly, then settle back once it ends.
+        float rollSpeed = active ? dashTiltAttackSpeed : dashTiltReturnSpeed;
+        float targetRoll = active ? dashRollTarget : 0f;
+        dashRoll = Mathf.Lerp(
+            dashRoll, targetRoll, 1f - Mathf.Exp(-rollSpeed * deltaTime));
+
+        // The dip springs back immediately so the camera keeps a clean aim.
+        dashPitchOffset = Mathf.Lerp(
+            dashPitchOffset, 0f,
+            1f - Mathf.Exp(-dashPitchReturnSpeed * deltaTime));
+
+        // A short, fading shake sells the speed of the burst.
+        float strength = dashShakeAngle * Mathf.Clamp01(
+            dashEffectTimer / Mathf.Max(0.0001f, dashDuration));
+        float phase = Time.time * dashShakeFrequency * Mathf.PI * 2f;
+        dashShakeRoll = Mathf.Sin(phase) * strength;
+        dashShakePitch = Mathf.Cos(phase * 0.7f) * strength * 0.35f;
+        dashShakeYaw = Mathf.Sin(phase * 0.55f + 1.3f) * strength * 0.25f;
     }
 
     private void UpdateCameraFov(float deltaTime)

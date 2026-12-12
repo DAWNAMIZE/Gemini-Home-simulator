@@ -20,6 +20,7 @@ public class MoneyManager : MonoBehaviour
     private Canvas canvas;
     private TMP_Text amountLabel;
     private bool built;
+    private bool hudVisible = true;
 
     void Awake()
     {
@@ -88,6 +89,21 @@ public class MoneyManager : MonoBehaviour
         RefreshHUD();
 
         if (notify) MoneyChanged?.Invoke(money);
+    }
+
+    /// <summary>
+    /// Shows or hides the top-left money HUD without touching the balance.
+    /// Used while the tutorial panel is up.
+    /// </summary>
+    public void SetHudVisible(bool visible)
+    {
+        hudVisible = visible;
+        ApplyHudVisibility();
+    }
+
+    private void ApplyHudVisibility()
+    {
+        if (canvas != null) canvas.gameObject.SetActive(hudVisible);
     }
 
     public bool TrySpend(int amount)
@@ -159,5 +175,7 @@ public class MoneyManager : MonoBehaviour
         amountRt.pivot = new Vector2(0f, 0f);
         amountRt.anchoredPosition = new Vector2(20f, 9f);
         amountRt.sizeDelta = new Vector2(-32f, 42f);
+
+        ApplyHudVisibility();
     }
 }

@@ -59,9 +59,26 @@ public class IngredientBagUI : MonoBehaviour
     private bool built;
     private bool wired;
     private bool isOpen;
+    private bool hudVisible = true;
     private float nextPoll;
 
     public bool IsOpen => isOpen;
+
+    /// <summary>
+    /// Shows or hides the whole backpack HUD. Used while the tutorial panel is
+    /// up so the closed bag button and its grid stay out of the way.
+    /// </summary>
+    public void SetHudVisible(bool visible)
+    {
+        hudVisible = visible;
+        if (!hudVisible && built) SetBagOpen(false);
+        ApplyHudVisibility();
+    }
+
+    private void ApplyHudVisibility()
+    {
+        if (canvas != null) canvas.gameObject.SetActive(hudVisible);
+    }
 
     public static IngredientBagUI GetOrCreate()
     {
@@ -190,6 +207,7 @@ public class IngredientBagUI : MonoBehaviour
     /// <summary>Toggles the grid from code (used by the bag button).</summary>
     public void ToggleBag()
     {
+        if (!hudVisible) return;
         SetBagOpen(!isOpen);
     }
 
@@ -227,6 +245,7 @@ public class IngredientBagUI : MonoBehaviour
         {
             built = true;
             WireEvents();
+            ApplyHudVisibility();
             if (Application.isPlaying) SetBagOpen(false);
             return;
         }
@@ -239,6 +258,7 @@ public class IngredientBagUI : MonoBehaviour
         BuildBagButton();
         BuildGridPanel();
         WireEvents();
+        ApplyHudVisibility();
         if (Application.isPlaying) SetBagOpen(false);
     }
 

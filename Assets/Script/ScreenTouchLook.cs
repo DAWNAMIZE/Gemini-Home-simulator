@@ -22,6 +22,8 @@ public class ScreenTouchLook : MonoBehaviour
     public float deadZone = 8f;
     [Tooltip("How quickly the look input follows the finger.")]
     public float smoothing = 22f;
+    [Tooltip("Multiplier on the drag smoothing. Higher values make the camera follow the finger more sharply.")]
+    [Range(1f, 3f)] public float sharpness = 1.5f;
     [Tooltip("Only start look drags on the right half of the screen.")]
     public bool rightHalfOnly = true;
 
@@ -54,8 +56,9 @@ public class ScreenTouchLook : MonoBehaviour
         ReadLegacyInput();
 #endif
 
+        float followSpeed = smoothing * Mathf.Max(1f, sharpness);
         LookInput = Vector2.Lerp(LookInput, lookTarget,
-            1f - Mathf.Exp(-smoothing * Time.unscaledDeltaTime));
+            1f - Mathf.Exp(-followSpeed * Time.unscaledDeltaTime));
     }
 
 #if ENABLE_INPUT_SYSTEM

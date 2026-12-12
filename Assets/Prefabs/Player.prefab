@@ -138,7 +138,7 @@ MonoBehaviour:
   deceleration: 12.3
   gravity: -10.5
   lookSensitivity: 94.5
-  lookSmoothTime: 0.03
+  lookSmoothTime: 0.014
   maxLookAngle: 80
   recoilReturnSpeed: 11
   maxRecoilPitch: 12
