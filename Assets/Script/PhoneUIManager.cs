@@ -23,11 +23,9 @@ public class PhoneUIManager : MonoBehaviour
     public Slider hygieneSlider;
     public Slider sanitySlider;
     public Slider solarPowerSlider;
-    public Slider waterTankSlider;
 
     [Header("Systems")]
     public PlayerVitals playerVitals;
-    public WaterTankSystem waterTank;
     public SolarSystem solarSystem;
     public MobilePhoneSystem phoneSystem;
 
@@ -492,18 +490,6 @@ public class PhoneUIManager : MonoBehaviour
             UpdateValueLabel(phoneBatteryValueLabel,
                 phoneSystem.CurrentBattery, phoneSystem.MaxBattery);
         }
-
-        if (waterTankSlider != null)
-        {
-            if (waterTank == null) waterTank = Object.FindFirstObjectByType<WaterTankSystem>();
-
-            if (waterTank != null)
-            {
-                waterTankSlider.minValue = 0f;
-                waterTankSlider.maxValue = Mathf.Max(1f, waterTank.MaxWater);
-                waterTankSlider.value = Mathf.Clamp(waterTank.CurrentWater, 0f, waterTankSlider.maxValue);
-            }
-        }
     }
 
     private static void SetSlider(Slider slider, float value, float maxValue)
@@ -824,7 +810,6 @@ public class PhoneUIManager : MonoBehaviour
     {
         if (playerVitals == null) playerVitals = PlayerVitals.instance;
         if (playerVitals == null) playerVitals = Object.FindFirstObjectByType<PlayerVitals>();
-        if (waterTank == null) waterTank = Object.FindFirstObjectByType<WaterTankSystem>();
 
         Slider[] sliders = GetComponentsInChildren<Slider>(true);
         foreach (Slider slider in sliders)
@@ -843,7 +828,6 @@ public class PhoneUIManager : MonoBehaviour
             if (sanitySlider == null && n.Contains("sanity")) sanitySlider = slider;
             if (solarPowerSlider == null && n.Contains("solar")) solarPowerSlider = slider;
             if (phoneBatterySlider == null && n.Contains("phonebattery")) phoneBatterySlider = slider;
-            if (waterTankSlider == null && n.Contains("watertank")) waterTankSlider = slider;
         }
 
         PrepareSlider(healthSlider);
