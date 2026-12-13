@@ -126,10 +126,22 @@ public class WindowRepairPoint : MonoBehaviour, IInteractable
 
         Transform anchor = barricadeAnchor != null ? barricadeAnchor : transform;
         barricade = WoodenBarricade.Spawn(anchor.position, anchor.rotation, this, barricadePrefab);
+        PlayRepairSwing();
         PlayRepairSound();
 
         promptVisible = false;
         RepairUI.HideIf(this);
+    }
+
+    private void PlayRepairSwing()
+    {
+        if (PlayerInventory.instance == null) return;
+
+        GameObject held = PlayerInventory.instance.currentlyHeldModel;
+        if (held == null) return;
+
+        WeaponInstance weapon = held.GetComponent<WeaponInstance>();
+        if (weapon != null) weapon.PlayWindowRepairSwing();
     }
 
     private void PlayRepairSound()

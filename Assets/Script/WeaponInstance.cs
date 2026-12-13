@@ -41,12 +41,25 @@ public class WeaponInstance : MonoBehaviour
     [Tooltip("How quickly the weapon settles back into the hand.")]
     public float fireKickRecovery = 16f;
 
+    [Header("Window Repair Swing")]
+    [Tooltip("Local Z rotation the hammer reaches while fixing a window barricade.")]
+    public float repairSwingZ = -59.743f;
+    [Tooltip("Seconds for the hammer to swing to the repair angle.")]
+    public float repairSwingDuration = 0.35f;
+    [Tooltip("Seconds the hammer holds at the repair angle.")]
+    public float repairSwingHold = 0.15f;
+    [Tooltip("Seconds for the hammer to settle back into its held pose.")]
+    public float repairSwingReturn = 0.4f;
+
     private Vector3 originalLocalScale = Vector3.one;
     private Vector3 originalWorldScale = Vector3.one;
     private float originalWorldMaxDimension = 1f;
     private Quaternion originalLocalRotation = Quaternion.identity;
     private bool capturedOriginalPose;
     private Vector3 kickOffset;
+
+    private bool repairSwingActive;
+    private float repairSwingElapsed;
 
     private Vector3 gripPointLocal;
     private bool gripResolved;
@@ -157,8 +170,10 @@ public class WeaponInstance : MonoBehaviour
         }
         else if (lower.StartsWith("hammer"))
         {
+            // The held hammer rests with a slight roll so the head sits in
+            // view; the window-repair swing animates this Z angle.
             heldLocalPosition = new Vector3(0f, 0f, 0.12f);
-            heldLocalEuler = new Vector3(88f, 0f, 0f);
+            heldLocalEuler = new Vector3(88f, 0f, -15f);
             heldScaleMultiplier = Vector3.one;
         }
         else if (lower.StartsWith("ax"))
@@ -182,6 +197,7 @@ public class WeaponInstance : MonoBehaviour
         if (inventory == null || inventory.currentlyHeldModel != gameObject)
         {
             kickOffset = Vector3.zero;
+            ResetRepairSwing();
             return;
         }
 
@@ -189,11 +205,77 @@ public class WeaponInstance : MonoBehaviour
             resolvedHeldLocalPosition + kickOffset, Time.deltaTime * 24f);
         kickOffset = Vector3.Lerp(kickOffset, Vector3.zero,
             Time.deltaTime * fireKickRecovery);
+        AnimateRepairSwing();
     }
 
     public void ApplyFireKick()
     {
         kickOffset = Vector3.ClampMagnitude(kickOffset + fireKickOffset, 0.2f);
+    }
+
+    /// <summary>
+    /// Starts the hammer swing used while boarding up a window. The hammer
+    /// moves from its held Z roll (-15 degrees) to the repair angle
+    /// (-59.743 degrees), then settles back into the hand.
+    /// </summary>
+    public void PlayWindowRepairSwing()
+    {
+        if (!weaponName.StartsWith("Hammer", System.StringComparison.OrdinalIgnoreCase))
+            return;
+
+        repairSwingActive = true;
+        repairSwingElapsed = 0f;
+    }
+
+    private void AnimateRepairSwing()
+    {
+        if (!repairSwingActive) return;
+
+        // Let a regular melee swing own the rotation while it plays.
+        MeleeWeapon melee = GetComponent<MeleeWeapon>();
+        if (melee != null && melee.IsSwinging) return;
+
+        repairSwingElapsed += Time.deltaTime;
+
+        float strike = Mathf.Max(0.0001f, repairSwingDuration);
+        float hold = Mathf.Max(0f, repairSwingHold);
+        float back = Mathf.Max(0.0001f, repairSwingReturn);
+        float heldZ = heldLocalEuler.z;
+        float angle;
+
+        if (repairSwingElapsed <= strike)
+        {
+            float t = Mathf.Clamp01(repairSwingElapsed / strike);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            angle = Mathf.LerpAngle(heldZ, repairSwingZ, eased);
+        }
+        else if (repairSwingElapsed <= strike + hold)
+        {
+            angle = repairSwingZ;
+        }
+        else if (repairSwingElapsed < strike + hold + back)
+        {
+            float t = Mathf.Clamp01((repairSwingElapsed - strike - hold) / back);
+            float eased = t * t * (3f - 2f * t);
+            angle = Mathf.LerpAngle(repairSwingZ, heldZ, eased);
+        }
+        else
+        {
+            ResetRepairSwing();
+            return;
+        }
+
+        transform.localRotation = Quaternion.Euler(
+            heldLocalEuler.x, heldLocalEuler.y, angle);
+    }
+
+    private void ResetRepairSwing()
+    {
+        if (!repairSwingActive) return;
+
+        repairSwingActive = false;
+        repairSwingElapsed = 0f;
+        transform.localRotation = Quaternion.Euler(heldLocalEuler);
     }
 
     public void ApplyHeldPose(Transform target = null)
@@ -221,6 +303,8 @@ public class WeaponInstance : MonoBehaviour
 
         t.localPosition = resolvedHeldLocalPosition;
         kickOffset = Vector3.zero;
+        repairSwingActive = false;
+        repairSwingElapsed = 0f;
 
         MeleeWeapon melee = GetComponent<MeleeWeapon>();
         if (melee != null) melee.OnEquipped();
