@@ -51,6 +51,20 @@ public class WeaponInstance : MonoBehaviour
     [Tooltip("Seconds for the hammer to settle back into its held pose.")]
     public float repairSwingReturn = 0.4f;
 
+    [Header("Tree Chop Swing")]
+    [Tooltip("Local X rotation the axe raises to before chopping.")]
+    public float chopWindupX = 22f;
+    [Tooltip("Local X rotation the axe reaches at the end of the chop.")]
+    public float chopStrikeX = 128f;
+    [Tooltip("Seconds for the axe to lift into the wind-up pose.")]
+    public float chopWindupDuration = 0.2f;
+    [Tooltip("Seconds for the axe to chop down.")]
+    public float chopStrikeDuration = 0.11f;
+    [Tooltip("Seconds the axe stays buried in the trunk after the chop.")]
+    public float chopHoldDuration = 0.05f;
+    [Tooltip("Seconds for the axe to settle back into its held pose.")]
+    public float chopReturnDuration = 0.32f;
+
     private Vector3 originalLocalScale = Vector3.one;
     private Vector3 originalWorldScale = Vector3.one;
     private float originalWorldMaxDimension = 1f;
@@ -60,6 +74,9 @@ public class WeaponInstance : MonoBehaviour
 
     private bool repairSwingActive;
     private float repairSwingElapsed;
+
+    private bool chopSwingActive;
+    private float chopSwingElapsed;
 
     private Vector3 gripPointLocal;
     private bool gripResolved;
@@ -198,6 +215,7 @@ public class WeaponInstance : MonoBehaviour
         {
             kickOffset = Vector3.zero;
             ResetRepairSwing();
+            ResetChopSwing();
             return;
         }
 
@@ -206,6 +224,7 @@ public class WeaponInstance : MonoBehaviour
         kickOffset = Vector3.Lerp(kickOffset, Vector3.zero,
             Time.deltaTime * fireKickRecovery);
         AnimateRepairSwing();
+        AnimateChopSwing();
     }
 
     public void ApplyFireKick()
@@ -278,6 +297,85 @@ public class WeaponInstance : MonoBehaviour
         transform.localRotation = Quaternion.Euler(heldLocalEuler);
     }
 
+    /// <summary>
+    /// Starts an axe chop while felling a tree: the axe lifts overhead, strikes
+    /// down in front of the player, holds briefly, then settles back to its
+    /// held pose.
+    /// </summary>
+    public void PlayTreeChopSwing()
+    {
+        if (!IsAxeWeapon()) return;
+
+        chopSwingActive = true;
+        chopSwingElapsed = 0f;
+    }
+
+    private bool IsAxeWeapon()
+    {
+        if (string.IsNullOrEmpty(weaponName)) return false;
+
+        return weaponName.StartsWith("ax", System.StringComparison.OrdinalIgnoreCase) ||
+               weaponName.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private void AnimateChopSwing()
+    {
+        if (!chopSwingActive) return;
+
+        // Let a regular melee swing own the rotation while it plays.
+        MeleeWeapon melee = GetComponent<MeleeWeapon>();
+        if (melee != null && melee.IsSwinging) return;
+
+        chopSwingElapsed += Time.deltaTime;
+
+        float windup = Mathf.Max(0.0001f, chopWindupDuration);
+        float strike = Mathf.Max(0.0001f, chopStrikeDuration);
+        float hold = Mathf.Max(0f, chopHoldDuration);
+        float back = Mathf.Max(0.0001f, chopReturnDuration);
+        float heldX = heldLocalEuler.x;
+        float angleX;
+
+        if (chopSwingElapsed <= windup)
+        {
+            float t = Mathf.Clamp01(chopSwingElapsed / windup);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            angleX = Mathf.LerpAngle(heldX, chopWindupX, eased);
+        }
+        else if (chopSwingElapsed <= windup + strike)
+        {
+            float t = Mathf.Clamp01((chopSwingElapsed - windup) / strike);
+            float eased = t * t * t;
+            angleX = Mathf.LerpAngle(chopWindupX, chopStrikeX, eased);
+        }
+        else if (chopSwingElapsed <= windup + strike + hold)
+        {
+            angleX = chopStrikeX;
+        }
+        else if (chopSwingElapsed < windup + strike + hold + back)
+        {
+            float t = Mathf.Clamp01((chopSwingElapsed - windup - strike - hold) / back);
+            float eased = t * t * (3f - 2f * t);
+            angleX = Mathf.LerpAngle(chopStrikeX, heldX, eased);
+        }
+        else
+        {
+            ResetChopSwing();
+            return;
+        }
+
+        transform.localRotation = Quaternion.Euler(
+            angleX, heldLocalEuler.y, heldLocalEuler.z);
+    }
+
+    private void ResetChopSwing()
+    {
+        if (!chopSwingActive) return;
+
+        chopSwingActive = false;
+        chopSwingElapsed = 0f;
+        transform.localRotation = Quaternion.Euler(heldLocalEuler);
+    }
+
     public void ApplyHeldPose(Transform target = null)
     {
         CaptureOriginalPose();
@@ -305,6 +403,8 @@ public class WeaponInstance : MonoBehaviour
         kickOffset = Vector3.zero;
         repairSwingActive = false;
         repairSwingElapsed = 0f;
+        chopSwingActive = false;
+        chopSwingElapsed = 0f;
 
         MeleeWeapon melee = GetComponent<MeleeWeapon>();
         if (melee != null) melee.OnEquipped();
@@ -404,6 +504,10 @@ public class WeaponInstance : MonoBehaviour
         t.localRotation = originalLocalRotation;
         t.localScale = originalLocalScale;
         kickOffset = Vector3.zero;
+        repairSwingActive = false;
+        repairSwingElapsed = 0f;
+        chopSwingActive = false;
+        chopSwingElapsed = 0f;
     }
 
     private void Configure()

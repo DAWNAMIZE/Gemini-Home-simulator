@@ -32,6 +32,7 @@ Transform:
   m_Children:
   - {fileID: 5636885668709723746}
   - {fileID: 2252639512140502996}
+  - {fileID: 6178382172693364324}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8242152203470240325
@@ -116,6 +117,10 @@ PrefabInstance:
       value: plate4
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 413ac98adb1d4164d83ea5d1cda06c9d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 413ac98adb1d4164d83ea5d1cda06c9d, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 2147483647
       objectReference: {fileID: 0}
@@ -128,6 +133,68 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 413ac98adb1d4164d83ea5d1cda06c9d, type: 3}
   m_PrefabInstance: {fileID: 1785750708920365119}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &3168284524135751877
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1913963882810154435}
+    m_Modifications:
+    - target: {fileID: 8434631373070042139, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_Name
+      value: SM_Food_Soup_02
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.007484436
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.08609139
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.006034851
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+--- !u!4 &6178382172693364324 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9098964662858604193, guid: fcdc470c4f0897f4381c31b1ec8740c9, type: 3}
+  m_PrefabInstance: {fileID: 3168284524135751877}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &5309890037009320329
 PrefabInstance:
@@ -196,6 +263,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 18e133bcc145b304fa773e4c29707d3a, type: 3}
       propertyPath: m_Name
       value: plate (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 18e133bcc145b304fa773e4c29707d3a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 18e133bcc145b304fa773e4c29707d3a, type: 3}
       propertyPath: m_StaticEditorFlags

@@ -7,6 +7,9 @@ public class EnemyAI : MonoBehaviour
     [Header("Enemy Stats")]
     public int health = 100;
 
+    [Tooltip("Experience awarded to the player when this enemy dies.")]
+    public int expReward = 25;
+
     [Header("Detection Range")]
     public float chaseRange = 15f;
     public float attackRange = 7f;
@@ -273,7 +276,10 @@ public class EnemyAI : MonoBehaviour
     public void TakeDamage(int damageAmount)
     {
         health -= damageAmount;
-        if (health <= 0) Destroy(gameObject);
+        if (health > 0) return;
+
+        PlayerExperience.AddKillExp(expReward);
+        Destroy(gameObject);
     }
 
     private Vector3 RandomNavSphere(Vector3 origin, float dist, int layermask)

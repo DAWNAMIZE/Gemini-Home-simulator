@@ -52,6 +52,9 @@ public class FlyingEnemy : MonoBehaviour
     [Header("Health")]
     public int health = 60;
 
+    [Tooltip("Experience awarded to the player when this enemy dies.")]
+    public int expReward = 35;
+
     [Header("Visual")]
     public float bodyScale = 0.8f;
     public Color bodyColor = new Color(0.38f, 0.66f, 0.20f);
@@ -590,6 +593,8 @@ public class FlyingEnemy : MonoBehaviour
         if (health > 0) return;
 
         state = FlightState.Dead;
+
+        PlayerExperience.AddKillExp(expReward);
 
         if (hive != null) hive.NotifyEnemyGone(this);
         Destroy(gameObject);

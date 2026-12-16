@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 2944761154231371293}
   - component: {fileID: 2265943105362168248}
   - component: {fileID: 4077666923344264562}
+  - component: {fileID: 8050866576518610979}
   m_Layer: 0
   m_Name: Birch
   m_TagString: Untagged
@@ -28,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.1061, y: 1.1061, z: 1.1061}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 597332775503938387}
@@ -91,6 +92,30 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8050866576518610979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2564294239968353447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b6c1023a9f9f5f4cb524063777eb1d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChoppableTree
+  treeName: Birch
+  interactionRange: 3.2
+  requiredSwings: 5
+  firstSwingDelay: 0.35
+  swingInterval: 0.9
+  hitWobbleAngle: 1.8
+  hitWobbleDuration: 0.28
+  woodPrefab: {fileID: 5686782877540039246, guid: cfb96c577d261df46a931fa5c4cd119b, type: 3}
+  woodResourceName: Fire-wood
+  woodCount: 2
+  dropHeight: 2.8
+  dropSpread: 0.4
 --- !u!1 &7913621159561499616
 GameObject:
   m_ObjectHideFlags: 0
@@ -213,7 +238,7 @@ LODGroup:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7913621159561499616}
-  serializedVersion: 2
+  serializedVersion: 3
   m_LocalReferencePoint: {x: -0.08565855, y: 1.5684423, z: -0.18029049}
   m_Size: 5.1368847
   m_FadeMode: 0
@@ -236,3 +261,4 @@ LODGroup:
     - renderer: {fileID: 4077666923344264562}
     - renderer: {fileID: 6979967160242246325}
   m_Enabled: 1
+  m_GlobalIlluminationLOD: 0

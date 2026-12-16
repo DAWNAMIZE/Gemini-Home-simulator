@@ -231,9 +231,7 @@ public class CustomerAI : MonoBehaviour
                         StopAgent();
                         navReady = false;
                     }
-                    else if (agent.remainingDistance <=
-                             Mathf.Max(navArriveDistance, agent.stoppingDistance) + 0.2f &&
-                             HorizontalDistance(transform.position, navSeatPoint) <= 1.1f)
+                    else if (HorizontalDistance(transform.position, navSeatPoint) <= 0.6f)
                     {
                         StopAgent();
                         BeginSeating();
@@ -257,10 +255,9 @@ public class CustomerAI : MonoBehaviour
             return;
         }
 
-        Bounds seatBounds = GetSeatBounds();
-        Vector3 target = new Vector3(seatBounds.center.x, transform.position.y, seatBounds.center.z);
+        Vector3 target = new Vector3(navSeatPoint.x, transform.position.y, navSeatPoint.z);
 
-        if (HorizontalDistance(transform.position, target) <= 0.55f)
+        if (HorizontalDistance(transform.position, target) <= 0.6f)
         {
             BeginSeating();
             return;
@@ -309,6 +306,11 @@ public class CustomerAI : MonoBehaviour
         // Keeping the visual root slightly above the seat top reads as sitting.
         seatedPosition = CalculateSeatedPosition();
         seatedRotation = CalculateSeatedRotation();
+
+        Debug.Log("CustomerAI: seating at " +
+                  (seat != null ? seat.name : "<none>") +
+                  ", navSeatPoint " + navSeatPoint +
+                  ", seatedPosition " + seatedPosition + ".");
     }
 
     private void UpdateSeating()
@@ -479,6 +481,7 @@ public class CustomerAI : MonoBehaviour
         }
 
         MoneyManager.GetOrCreate().AddMoney(paid);
+        PlayerExperience.AddFoodSaleExp(paid);
 
         if (bubble != null) bubble.ShowPaid(paid);
 
@@ -583,7 +586,12 @@ public class CustomerAI : MonoBehaviour
 
         agent.radius = Mathf.Clamp(capsuleHalfHeight * 0.22f, 0.22f, 0.45f);
         agent.height = height;
-        agent.baseOffset = -capsuleHalfHeight;
+        // The customer root is the center of its capsule, not its feet.
+        // NavMeshAgent applies baseOffset in the scaled local space, so lift
+        // it by half the capsule measured against the prefab's vertical scale.
+        // This keeps the feet on the NavMesh instead of sinking through it.
+        float verticalScale = Mathf.Abs(transform.lossyScale.y);
+        agent.baseOffset = capsuleHalfHeight / Mathf.Max(0.0001f, verticalScale);
         agent.speed = Mathf.Max(0.2f, moveSpeed);
         agent.angularSpeed = 520f;
         agent.acceleration = 24f;
@@ -612,6 +620,10 @@ public class CustomerAI : MonoBehaviour
 
         if (seat == null) return;
 
+        // Fallback for scenes without a NavMesh under the chair: walk to the
+        // seat pad itself. The collider is not needed.
+        navSeatPoint = seat.position;
+
         agent = EnsureAgent();
         if (agent == null) return;
 
@@ -620,13 +632,17 @@ public class CustomerAI : MonoBehaviour
         // (the restaurant awning) are directly above the seat and win the
         // nearest-point search otherwise, which makes customers walk on the
         // roof instead of the restaurant floor.
-        Vector3 seatProbe = new Vector3(seat.position.x,
-            seat.position.y - 1f, seat.position.z);
+        Vector3 seatProbe = seat.position + Vector3.down * 0.5f;
         if (!NavMesh.SamplePosition(seatProbe, out seatHit, 2.5f, NavMesh.AllAreas))
             return;
 
-        // Keep the destination on the same level as the chair.
-        if (seatHit.position.y < seat.position.y - 3f) return;
+        // Only accept a point close to the chair on roughly the same level.
+        // This rejects matches across the room, on the roof, or on another
+        // floor of the house.
+        if (HorizontalDistance(seatHit.position, seat.position) > 1.5f)
+            return;
+        if (Mathf.Abs(seatHit.position.y - seat.position.y) > 2f)
+            return;
 
         navSeatPoint = seatHit.position;
 
@@ -776,9 +792,8 @@ public class CustomerAI : MonoBehaviour
 
     private Vector3 CalculateSeatedPosition()
     {
-        Bounds bounds = GetSeatBounds();
-        float y = bounds.max.y + capsuleHalfHeight * 0.3f;
-        return new Vector3(bounds.center.x, y, bounds.center.z);
+        if (seat == null) return transform.position;
+        return seat.position + Vector3.up * 0.15f;
     }
 
     private Quaternion CalculateSeatedRotation()
@@ -800,19 +815,6 @@ public class CustomerAI : MonoBehaviour
         }
 
         return transform.rotation;
-    }
-
-    private Bounds GetSeatBounds()
-    {
-        if (seat == null) return new Bounds(transform.position, Vector3.one);
-
-        Collider collider = seat.GetComponentInChildren<Collider>();
-        if (collider != null) return collider.bounds;
-
-        Renderer renderer = seat.GetComponentInChildren<Renderer>();
-        if (renderer != null) return renderer.bounds;
-
-        return new Bounds(seat.position, Vector3.one);
     }
 
     private Vector3 GroundedCenter(Vector3 position, float fallbackY)

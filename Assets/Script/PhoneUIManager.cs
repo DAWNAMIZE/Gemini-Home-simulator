@@ -1136,6 +1136,10 @@ public class PhoneUIManager : MonoBehaviour
         if (wallet == null && !visible) wallet = MoneyManager.GetOrCreate();
         if (wallet != null) wallet.SetHudVisible(visible);
 
+        PlayerExperience experience = PlayerExperience.instance;
+        if (experience == null && !visible) experience = PlayerExperience.GetOrCreate();
+        if (experience != null) experience.SetHudVisible(visible);
+
         IngredientBagUI bag = IngredientBagUI.instance;
         if (bag == null && !visible) bag = IngredientBagUI.GetOrCreate();
         if (bag != null) bag.SetHudVisible(visible);
