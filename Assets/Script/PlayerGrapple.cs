@@ -10,8 +10,9 @@ using UnityEngine.InputSystem;
 /// - Raycasts from the crosshair (with a little aim assist) to find a GrapplePoint in range.
 /// - Shows a glowing hook button in the same spot as the mobile Interact button while one is targeted.
 /// - Pressing the hook (or pressing E) fires a rope and pulls the player toward the orb.
-/// - Keeping the hook held until the pull arrives whips the player back the way
-///   they came, like a slingshot. Letting go mid-pull simply finishes the pull.
+/// - Keeping the hook held until the pull arrives flings the player straight
+///   through the orb and out the other side, like a slingshot. Letting go
+///   mid-pull simply finishes the pull.
 /// - Jump / Dash while attached lets go early and keeps the built-up momentum for a slingshot launch.
 /// </summary>
 [DisallowMultipleComponent]
@@ -42,11 +43,11 @@ public class PlayerGrapple : MonoBehaviour
     public float slingshotUpKick = 4.5f;
 
     [Header("Held Slingshot")]
-    [Tooltip("Rebound speed multiplier when the hook is still held as the pull reaches the orb.")]
-    public float holdSlingshotBoost = 1.2f;
-    [Tooltip("Upward kick added to the held-hook rebound.")]
-    public float holdSlingshotUpKick = 6.5f;
-    [Tooltip("Minimum rebound speed if the rope was still slow when it arrived.")]
+    [Tooltip("Speed multiplier of the pass-through throw when the hook is still held as the pull reaches the orb.")]
+    public float holdSlingshotBoost = 1.15f;
+    [Tooltip("Upward kick added to the held-hook pass-through throw.")]
+    public float holdSlingshotUpKick = 3f;
+    [Tooltip("Minimum throw speed if the rope was still slow when it arrived.")]
     public float holdSlingshotMinSpeed = 10f;
 
     [Header("Rope Visuals")]
@@ -100,6 +101,7 @@ public class PlayerGrapple : MonoBehaviour
     private GameObject hookButtonObject;
     private Button hookButton;
     private Image hookButtonImage;
+    private CanvasGroup hookCanvasGroup;
     private Sprite hookSprite;
     private Texture2D hookTexture;
     private Vector3 hookBaseScale = Vector3.one;
@@ -153,6 +155,14 @@ public class PlayerGrapple : MonoBehaviour
         ResolveReferences();
         EnsureHookButton();
 
+        // If the HUD was hidden mid-hold, the captured pointer-up will never
+        // arrive, so forget the hold instead of staying latched forever.
+        if (hookHeld && hookButtonObject != null && !hookButtonObject.activeInHierarchy)
+        {
+            hookHeld = false;
+            suppressHookUntilRelease = false;
+        }
+
         if (Time.timeScale <= 0f) return;
 
         bool dead = PlayerVitals.instance != null && PlayerVitals.instance.isDead;
@@ -166,11 +176,9 @@ public class PlayerGrapple : MonoBehaviour
         {
             UpdateTargeting();
 
-            bool wantsAttach = attachRequested || GrappleKeyPressed();
-            if (wantsAttach && currentTarget != null)
+            if (GrappleKeyPressed() && currentTarget != null)
                 BeginGrapple(currentTarget);
         }
-        attachRequested = false;
 
         UpdateHookIcon();
         UpdateRopeVisuals(Time.deltaTime);
@@ -266,12 +274,14 @@ public class PlayerGrapple : MonoBehaviour
     // GRAPPLE STATE
     // ------------------------------------------------------------------
 
-    private void BeginGrapple(GrapplePoint point)
+    private void BeginGrapple(GrapplePoint point, bool fromHookHold = false)
     {
         if (point == null || playerController == null) return;
 
         activePoint = point;
         isGrappling = true;
+        hookHeld = fromHookHold;
+        suppressHookUntilRelease = false;
         pullSpeed = minPullSpeed;
         stallTimer = 0f;
         lastStallPosition = transform.position;
@@ -312,9 +322,8 @@ public class PlayerGrapple : MonoBehaviour
             ReleaseGrapple(true, 1f);
             return;
         }
-        if (attachRequested || GrappleKeyPressed())
+        if (GrappleKeyPressed())
         {
-            attachRequested = false;
             ReleaseGrapple(false, 1f);
             return;
         }
@@ -326,6 +335,13 @@ public class PlayerGrapple : MonoBehaviour
 
         if (chestDistance <= arriveDistance)
         {
+            // Still holding the hook when the pull lands? Carry the momentum
+            // straight through the orb and out the other side instead.
+            if (hookHeld || GrappleKeyHeld())
+            {
+                ReleaseHoldSlingshot();
+                return;
+            }
             ReleaseGrapple(false, arriveMomentumKeep);
             return;
         }
@@ -367,6 +383,11 @@ public class PlayerGrapple : MonoBehaviour
         isGrappling = false;
         activePoint = null;
 
+        // If the hook was being held when the rope lets go, keep the badge
+        // hidden until the finger lifts so it cannot look like a fresh prompt
+        // (or get pressed again) mid-flight.
+        if (hookHeld) suppressHookUntilRelease = true;
+
         if (point != null)
         {
             ropeEndPoint = point.AnchorPosition;
@@ -401,6 +422,31 @@ public class PlayerGrapple : MonoBehaviour
         stallTimer = 0f;
     }
 
+    /// <summary>
+    /// Held-hook arrival: keeps the pull going straight through the orb and
+    /// out the far side, like a slingshot projectile passing through the
+    /// point, with the built-up speed plus an up kick.
+    /// </summary>
+    private void ReleaseHoldSlingshot()
+    {
+        if (!isGrappling) return;
+
+        Vector3 direction = pullVelocity.sqrMagnitude > 0.0001f
+            ? pullVelocity.normalized
+            : ropeEndPoint - (transform.position + Vector3.up * 1.0f);
+        if (direction.sqrMagnitude < 0.0001f) direction = transform.forward;
+        direction.Normalize();
+
+        float launchSpeed = Mathf.Max(holdSlingshotMinSpeed, pullSpeed * holdSlingshotBoost);
+
+        ReleaseGrapple(false, 0f);
+        if (playerController != null)
+        {
+            playerController.AddImpulse(
+                direction * launchSpeed + Vector3.up * holdSlingshotUpKick);
+        }
+    }
+
     /// <summary>Locks onto the given point immediately.</summary>
     public void AttachTo(GrapplePoint point)
     {
@@ -429,6 +475,16 @@ public class PlayerGrapple : MonoBehaviour
         return keyboard != null && keyboard.eKey.wasPressedThisFrame;
 #else
         return Input.GetKeyDown(KeyCode.E);
+#endif
+    }
+
+    private bool GrappleKeyHeld()
+    {
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard.eKey.isPressed;
+#else
+        return Input.GetKey(KeyCode.E);
 #endif
     }
 
@@ -475,6 +531,11 @@ public class PlayerGrapple : MonoBehaviour
         hookButtonImage.preserveAspect = true;
         hookButtonImage.raycastTarget = true;
 
+        hookCanvasGroup = go.AddComponent<CanvasGroup>();
+        hookCanvasGroup.alpha = 1f;
+        hookCanvasGroup.interactable = true;
+        hookCanvasGroup.blocksRaycasts = true;
+
         hookButton = go.GetComponent<Button>();
         hookButton.targetGraphic = hookButtonImage;
         Navigation navigation = hookButton.navigation;
@@ -489,16 +550,36 @@ public class PlayerGrapple : MonoBehaviour
         colors.selectedColor = Color.white;
         colors.fadeDuration = 0.06f;
         hookButton.colors = colors;
-        hookButton.onClick.AddListener(OnHookButtonClicked);
+
+        // Press-and-hold input: pointer down attaches immediately, pointer up
+        // ends the hold. Holding through the whole pull triggers the rebound.
+        EventTrigger hookTrigger = go.AddComponent<EventTrigger>();
+        EventTrigger.Entry pointerDown = new EventTrigger.Entry();
+        pointerDown.eventID = EventTriggerType.PointerDown;
+        pointerDown.callback.AddListener(delegate { OnHookPointerDown(); });
+        hookTrigger.triggers.Add(pointerDown);
+
+        EventTrigger.Entry pointerUp = new EventTrigger.Entry();
+        pointerUp.eventID = EventTriggerType.PointerUp;
+        pointerUp.callback.AddListener(delegate { OnHookPointerUp(); });
+        hookTrigger.triggers.Add(pointerUp);
 
         go.SetActive(false);
         hookButtonObject = go;
     }
 
-    private void OnHookButtonClicked()
+    private void OnHookPointerDown()
     {
-        if (isGrappling) Release(false);
-        else attachRequested = true;
+        hookHeld = true;
+        suppressHookUntilRelease = false;
+        if (isGrappling) return;
+        if (currentTarget != null) BeginGrapple(currentTarget, true);
+    }
+
+    private void OnHookPointerUp()
+    {
+        hookHeld = false;
+        suppressHookUntilRelease = false;
     }
 
     private void UpdateHookIcon()
@@ -509,22 +590,48 @@ public class PlayerGrapple : MonoBehaviour
             return;
         }
 
-        bool show = !isGrappling && currentTarget != null;
-        if (show != hookVisible)
+        // Normal targeting shows the badge; while grappling it stays up only
+        // under the finger holding it. After a held release it goes invisible
+        // but stays active until that finger lifts, so Unity still routes the
+        // captured pointer-up to it and the hold can clear.
+        bool show = !suppressHookUntilRelease &&
+            (isGrappling ? hookHeld : currentTarget != null);
+        bool active = show || hookHeld;
+        if (hookButtonObject.activeSelf != active)
         {
-            hookVisible = show;
-            hookButtonObject.SetActive(show);
-            if (show) hookButtonObject.transform.SetAsLastSibling();
+            hookButtonObject.SetActive(active);
+            if (active) hookButtonObject.transform.SetAsLastSibling();
+        }
+        hookVisible = show;
+        if (hookCanvasGroup != null)
+        {
+            hookCanvasGroup.alpha = show ? 1f : 0f;
+            hookCanvasGroup.blocksRaycasts = show;
         }
 
         if (show)
         {
             float time = Time.unscaledTime;
-            float pulse = 1f + Mathf.Sin(time * 7f) * 0.055f;
-            hookButtonObject.transform.localScale = hookBaseScale * pulse;
+            if (isGrappling)
+            {
+                // Charging badge: tightens and brightens as the pull speeds up,
+                // so the held slingshot visibly winds up.
+                float charge = Mathf.Clamp01(
+                    (pullSpeed - minPullSpeed) / Mathf.Max(0.01f, maxPullSpeed - minPullSpeed));
+                float pulse = 1f + Mathf.Sin(time * (10f + charge * 12f)) * (0.03f + 0.05f * charge);
+                hookButtonObject.transform.localScale =
+                    hookBaseScale * (0.9f + charge * 0.08f) * pulse;
+                hookButtonImage.color = new Color(
+                    0.82f + charge * 0.18f, 1f, 1f, 0.8f + charge * 0.2f);
+            }
+            else
+            {
+                float pulse = 1f + Mathf.Sin(time * 7f) * 0.055f;
+                hookButtonObject.transform.localScale = hookBaseScale * pulse;
 
-            float alpha = 0.9f + Mathf.Sin(time * 7f + 1.1f) * 0.1f;
-            hookButtonImage.color = new Color(1f, 1f, 1f, alpha);
+                float alpha = 0.9f + Mathf.Sin(time * 7f + 1.1f) * 0.1f;
+                hookButtonImage.color = new Color(1f, 1f, 1f, alpha);
+            }
         }
     }
 
