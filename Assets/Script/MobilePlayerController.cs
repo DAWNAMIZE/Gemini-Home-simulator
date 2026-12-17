@@ -52,6 +52,14 @@ public class MobilePlayerController : MonoBehaviour
     public float dashShakeAngle = 0.45f;
     public float dashShakeFrequency = 32f;
 
+    [Header("Grapple Momentum")]
+    [Tooltip("How quickly extra slingshot speed bleeds off in the air when not steering.")]
+    public float grappleCarryDrag = 0.8f;
+    [Tooltip("How fast the movement stick can steer a slingshot glide.")]
+    public float grappleCarrySteer = 2.6f;
+    [Tooltip("How quickly slingshot speed settles back to run speed after landing.")]
+    public float grappleCarryLandSettle = 8f;
+
     [Header("Look")]
     public float lookSensitivity = 120f;
     [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
@@ -95,6 +103,13 @@ public class MobilePlayerController : MonoBehaviour
     private float dashCooldownTimer;
     private Vector3 dashDirection;
     private float dashFov;
+
+    // Grapple support: PlayerGrapple drives externalVelocity while the rope is
+    // attached, and AddImpulse hands slingshot momentum back to normal movement.
+    private bool externalMotionActive;
+    private Vector3 externalVelocity;
+    private bool carryMomentum;
+    private bool skipJumpDashInput;
 
     // Dash camera feel. The FOV punch already existed; these add a short roll
     // and dip so a dash reads as a physical burst, not just a speed change.
@@ -167,6 +182,15 @@ public class MobilePlayerController : MonoBehaviour
         dashCooldownTimer = Mathf.Max(0f, dashCooldownTimer - deltaTime);
         jumpBufferTimer = Mathf.Max(0f, jumpBufferTimer - deltaTime);
 
+        if (skipJumpDashInput)
+        {
+            // The grapple consumed this frame's jump/dash press as a slingshot
+            // release; don't also start a dash or buffer a normal jump.
+            skipJumpDashInput = false;
+            jumpBufferTimer = 0f;
+            return;
+        }
+
         if (inputManager == null) return;
 
         if (inputManager.JumpPressed)
@@ -199,6 +223,19 @@ public class MobilePlayerController : MonoBehaviour
 
     void HandleMovement(float deltaTime)
     {
+        if (externalMotionActive)
+        {
+            // The rope owns movement while attached. Ease the stored run speed
+            // out so letting go does not snap back to old ground input.
+            float settle = 1f - Mathf.Exp(-12f * deltaTime);
+            currentVelocity = Vector3.Lerp(currentVelocity, Vector3.zero, settle);
+            verticalVelocity = 0f;
+            coyoteTimer = 0f;
+            dashTimer = Mathf.Max(0f, dashTimer - deltaTime);
+            controller.Move(externalVelocity * deltaTime);
+            return;
+        }
+
         // Reads ONLY from the Left UI Joystick
         Vector2 input = Vector2.zero;
         if (inputManager != null)
@@ -223,6 +260,37 @@ public class MobilePlayerController : MonoBehaviour
             float speed = Mathf.Lerp(dashSpeed, dashSpeed * dashEndSpeed, eased);
             currentVelocity = dashDirection * speed;
             dashTimer = Mathf.Max(0f, dashTimer - deltaTime);
+        }
+        else if (carryMomentum)
+        {
+            // Slingshot coasting: keep the launch momentum while airborne and
+            // let the stick steer it gently. Landing hands control back to
+            // normal running; a buffered jump still launches at full speed.
+            float speed = currentVelocity.magnitude;
+            Vector3 direction = speed > 0.01f ? currentVelocity / speed : transform.forward;
+            bool aboutToJump = grounded && jumpBufferTimer > 0f && coyoteTimer > 0f;
+
+            if (hasInput && moveDirection.sqrMagnitude > 0.0001f)
+            {
+                direction = Vector3.Slerp(direction, moveDirection.normalized,
+                    1f - Mathf.Exp(-grappleCarrySteer * deltaTime));
+            }
+
+            if (grounded && !aboutToJump)
+            {
+                speed = Mathf.Lerp(speed, maxMoveSpeed,
+                    1f - Mathf.Exp(-grappleCarryLandSettle * deltaTime));
+                if (speed <= maxMoveSpeed * 1.05f) carryMomentum = false;
+            }
+            else if (!hasInput)
+            {
+                // Ease toward run speed instead of zero, so the glide keeps
+                // carrying across the whole jump without holding the stick.
+                speed = Mathf.Lerp(speed, maxMoveSpeed,
+                    1f - Mathf.Exp(-grappleCarryDrag * deltaTime));
+            }
+
+            currentVelocity = direction * speed;
         }
         else
         {
@@ -269,6 +337,38 @@ public class MobilePlayerController : MonoBehaviour
 
     /// <summary>True when a dash can be started (used to dim the UI button).</summary>
     public bool CanDash => dashTimer <= 0f && dashCooldownTimer <= 0f;
+
+    /// <summary>
+    /// Used by PlayerGrapple while a rope is attached. Replaces normal
+    /// locomotion (including gravity and dashing) with the supplied velocity.
+    /// </summary>
+    public void SetExternalMotion(Vector3 velocity)
+    {
+        externalMotionActive = true;
+        externalVelocity = velocity;
+        carryMomentum = false;
+    }
+
+    /// <summary>Hands movement back to the normal controller.</summary>
+    public void ClearExternalMotion()
+    {
+        if (externalMotionActive) skipJumpDashInput = true;
+        externalMotionActive = false;
+        externalVelocity = Vector3.zero;
+    }
+
+    /// <summary>
+    /// Adds a burst of velocity, e.g. the slingshot kick when releasing a
+    /// grapple rope. Horizontal speed above run speed is carried through the
+    /// air instead of being bled off by normal ground acceleration.
+    /// </summary>
+    public void AddImpulse(Vector3 impulse)
+    {
+        currentVelocity += new Vector3(impulse.x, 0f, impulse.z);
+        verticalVelocity = Mathf.Clamp(verticalVelocity + impulse.y, terminalVelocity, 26f);
+        if (currentVelocity.magnitude > maxMoveSpeed * 1.05f)
+            carryMomentum = true;
+    }
 
     void HandleLook()
     {

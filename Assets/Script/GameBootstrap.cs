@@ -81,6 +81,13 @@ public class GameBootstrap : MonoBehaviour
         NonStaticMaterialBrightener brightener = NonStaticMaterialBrightener.GetOrCreate();
         if (brightener != null) brightener.BrightenScene();
 
+        // Grapple-orb traversal: crosshair detection, hook button and rope pull.
+        GameObject grappleHost = MobilePlayerController.instance != null
+            ? MobilePlayerController.instance.gameObject
+            : inventory.gameObject;
+        if (grappleHost.GetComponent<PlayerGrapple>() == null)
+            grappleHost.AddComponent<PlayerGrapple>();
+
         WeaponHUD.GetOrCreate();
         SlotActionUI.GetOrCreate();
         PauseMenuUI.GetOrCreate();
