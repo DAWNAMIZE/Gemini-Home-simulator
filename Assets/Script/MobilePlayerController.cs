@@ -60,6 +60,19 @@ public class MobilePlayerController : MonoBehaviour
     [Tooltip("How quickly slingshot speed settles back to run speed after landing.")]
     public float grappleCarryLandSettle = 8f;
 
+    [Header("Landing Impact")]
+    [Tooltip("Downward landing speed needed to trigger impact dust and shake. Normal jumps stay below this.")]
+    public float landingImpactMinSpeed = 11.5f;
+    [Tooltip("Landing speed at which the shake and dust reach full strength.")]
+    public float landingImpactMaxSpeed = 24f;
+    [Tooltip("Maximum camera shake rotation in degrees on the hardest landings.")]
+    public float landingShakeAngle = 2.2f;
+    public float landingShakeFrequency = 24f;
+    [Tooltip("How long the landing camera shake lasts, in seconds.")]
+    public float landingShakeDuration = 0.38f;
+    [Tooltip("How much of the landing shake goes into camera roll.")]
+    [Range(0f, 1f)] public float landingShakeRollRatio = 0.55f;
+
     [Header("Look")]
     public float lookSensitivity = 120f;
     [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
@@ -121,6 +134,15 @@ public class MobilePlayerController : MonoBehaviour
     private float dashShakePitch;
     private float dashShakeYaw;
 
+    // Landing impact feel. Triggered only on hard falls (faster than a normal
+    // jump) and applied on top of look/dash/recoil in HandleLook().
+    private bool wasGrounded;
+    private float landingShakeTime;
+    private float landingShakeStrength;
+    private float landingShakePitch;
+    private float landingShakeYaw;
+    private float landingShakeRoll;
+
     // Look Variables
     private float xRotation;
     private Vector2 lookVelocity;
@@ -144,6 +166,7 @@ public class MobilePlayerController : MonoBehaviour
     void Start()
     {
         controller = GetComponent<CharacterController>();
+        wasGrounded = controller != null && controller.isGrounded;
         
         if (inputManager == null)
         {
@@ -174,6 +197,7 @@ public class MobilePlayerController : MonoBehaviour
         HandleMovement(deltaTime);
         UpdateRecoil(deltaTime);
         UpdateDashCameraEffect(deltaTime);
+        UpdateLandingShake(deltaTime);
         UpdateCameraFov(deltaTime);
     }
 
@@ -233,6 +257,7 @@ public class MobilePlayerController : MonoBehaviour
             coyoteTimer = 0f;
             dashTimer = Mathf.Max(0f, dashTimer - deltaTime);
             controller.Move(externalVelocity * deltaTime);
+            wasGrounded = controller.isGrounded;
             return;
         }
 
@@ -332,7 +357,80 @@ public class MobilePlayerController : MonoBehaviour
         verticalVelocity = Mathf.Max(terminalVelocity, verticalVelocity + appliedGravity * deltaTime);
 
         Vector3 finalVelocity = currentVelocity + (Vector3.up * verticalVelocity);
+        Vector3 positionBeforeMove = transform.position;
+        float attemptedSpeed = finalVelocity.magnitude;
         controller.Move(finalVelocity * deltaTime);
+        HandleLanding(positionBeforeMove, attemptedSpeed, deltaTime);
+    }
+
+    private void HandleLanding(Vector3 positionBeforeMove, float attemptedSpeed, float deltaTime)
+    {
+        if (controller == null) return;
+
+        if (!controller.isGrounded)
+        {
+            wasGrounded = false;
+            return;
+        }
+
+        bool justLanded = !wasGrounded;
+        wasGrounded = true;
+        if (!justLanded) return;
+
+        // Ignore teleports / respawns where the player jumps far in one frame.
+        float moved = (transform.position - positionBeforeMove).magnitude;
+        float expected = attemptedSpeed * Mathf.Max(0f, deltaTime);
+        if (moved > Mathf.Max(2.5f, expected * 3f + 0.5f)) return;
+
+        float impactSpeed = Mathf.Max(0f, -verticalVelocity);
+        float minSpeed = Mathf.Max(0.1f, landingImpactMinSpeed);
+        if (impactSpeed < minSpeed) return;
+
+        float maxSpeed = Mathf.Max(minSpeed + 0.1f, landingImpactMaxSpeed);
+        float strength = Mathf.Clamp01(Mathf.InverseLerp(minSpeed, maxSpeed, impactSpeed));
+        TriggerLandingImpact(strength);
+    }
+
+    private void TriggerLandingImpact(float strength)
+    {
+        if (controller != null)
+        {
+            Vector3 feet = new Vector3(transform.position.x,
+                controller.bounds.min.y + 0.03f, transform.position.z);
+            CombatVfx.SpawnLandingImpact(feet, strength);
+        }
+
+        landingShakeStrength = Mathf.Lerp(0.6f, 1f, strength);
+        float duration = Mathf.Max(0.05f, landingShakeDuration);
+        landingShakeTime = duration * Mathf.Lerp(0.75f, 1.15f, strength);
+    }
+
+    private void UpdateLandingShake(float deltaTime)
+    {
+        if (landingShakeTime <= 0f)
+        {
+            landingShakePitch = 0f;
+            landingShakeYaw = 0f;
+            landingShakeRoll = 0f;
+            return;
+        }
+
+        landingShakeTime = Mathf.Max(0f, landingShakeTime - deltaTime);
+        float duration = Mathf.Max(0.05f, landingShakeDuration);
+        float falloff = Mathf.Clamp01(landingShakeTime / duration);
+        float amplitude = landingShakeAngle * landingShakeStrength * falloff * falloff;
+
+        float phase = Time.time * Mathf.Max(1f, landingShakeFrequency) * Mathf.PI * 2f;
+        landingShakePitch = Mathf.Sin(phase) * amplitude;
+        landingShakeYaw = Mathf.Sin(phase * 0.63f + 0.9f) * amplitude * 0.55f;
+        landingShakeRoll = Mathf.Cos(phase * 0.81f + 0.35f) * amplitude * landingShakeRollRatio;
+
+        if (landingShakeTime <= 0f)
+        {
+            landingShakePitch = 0f;
+            landingShakeYaw = 0f;
+            landingShakeRoll = 0f;
+        }
     }
 
     /// <summary>True when a dash can be started (used to dim the UI button).</summary>
@@ -411,9 +509,9 @@ public class MobilePlayerController : MonoBehaviour
             smoothTime, Mathf.Infinity, Time.deltaTime);
 
         cameraHolder.localRotation = Quaternion.Euler(
-            smoothedPitch + recoilPitch + dashPitchOffset + dashShakePitch,
-            recoilYaw + dashShakeYaw,
-            dashRoll + dashShakeRoll);
+            smoothedPitch + recoilPitch + dashPitchOffset + dashShakePitch + landingShakePitch,
+            recoilYaw + dashShakeYaw + landingShakeYaw,
+            dashRoll + dashShakeRoll + landingShakeRoll);
         transform.rotation = Quaternion.Euler(0f, smoothedYaw, 0f);
     }
 

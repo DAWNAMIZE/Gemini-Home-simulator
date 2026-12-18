@@ -155,3 +155,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   explosionTimer: 10
   explosionVFX: {fileID: 725748389856807714, guid: 4bda94453d2ca7444a0fff05b2d425f5, type: 3}
+  projectileFireVFX: {fileID: 0}
+  groundFireVFX: {fileID: 1582275357731197809, guid: 5334360cd0cfad84bbf6855beaf10de4, type: 3}
+  explosionVfxLifetime: 6
+  burnDuration: 4.5
+  burnRadius: 1.75
+  burnDamagePerSecond: 12
+  groundFireScale: 1.3
+  groundSearchDistance: 15
+  directHitDamage: 10
+  fireLightColor: {r: 1, g: 0.55, b: 0.22, a: 1}
+  fireLightRange: 4.2
+  fireLightIntensity: 1.8

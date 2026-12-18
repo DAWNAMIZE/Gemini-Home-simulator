@@ -72,25 +72,63 @@ public class Handgun : MonoBehaviour
         // 1. Spawn bullet
         if (bulletPrefab != null && muzzlePoint != null)
         {
-            GameObject bullet = Instantiate(bulletPrefab, muzzlePoint.position, muzzlePoint.rotation);
+            Transform owner = ResolveOwner();
+            Vector3 direction = muzzlePoint.forward;
+            Vector3 spawnPosition = muzzlePoint.position + direction * 0.1f;
+
+            GameObject bullet = Instantiate(bulletPrefab, spawnPosition, muzzlePoint.rotation);
             Rigidbody rb = bullet.GetComponent<Rigidbody>();
+            if (rb == null) rb = bullet.AddComponent<Rigidbody>();
 
-            if (rb != null)
-                rb.AddForce(muzzlePoint.forward * bulletForce, ForceMode.Impulse);
+            rb.useGravity = false;
+            rb.mass = 0.05f;
+            rb.linearDamping = 0f;
+            rb.angularDamping = 0f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
 
-            // 2. Bullet tracer
+            if (bullet.GetComponent<Collider>() == null)
+            {
+                SphereCollider sphere = bullet.AddComponent<SphereCollider>();
+                sphere.radius = 0.035f;
+            }
+
+            // The bullet must not collide with the player or the weapon in hand.
+            if (owner != null)
+            {
+                Collider[] bulletColliders = bullet.GetComponentsInChildren<Collider>(true);
+                Collider[] ownerColliders = owner.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < bulletColliders.Length; i++)
+                {
+                    if (bulletColliders[i] == null) continue;
+                    for (int j = 0; j < ownerColliders.Length; j++)
+                    {
+                        if (ownerColliders[j] == null) continue;
+                        Physics.IgnoreCollision(bulletColliders[i], ownerColliders[j], true);
+                    }
+                }
+            }
+
+            BulletProjectile projectile = bullet.GetComponent<BulletProjectile>();
+            if (projectile == null) projectile = bullet.AddComponent<BulletProjectile>();
+            projectile.Launch(owner, direction, bulletForce);
+
+            // 2. Optional authored tracer parented to the bullet so it follows it.
             if (tracerPrefab != null)
             {
-                GameObject tracer = Instantiate(tracerPrefab, muzzlePoint.position, muzzlePoint.rotation);
-                // Parent the tracer to the bullet so it follows it
+                GameObject tracer = Instantiate(tracerPrefab, bullet.transform.position, bullet.transform.rotation);
                 tracer.transform.SetParent(bullet.transform, true);
                 Destroy(tracer, tracerLifetime);
             }
         }
 
-        // 3. Muzzle flash
+        // 3. Muzzle flash: use the authored object if present, otherwise build
+        //    a short-lived procedural flash with its own warm light.
         if (muzzleFlash != null)
             StartCoroutine(PlayMuzzleFlash());
+        else if (muzzlePoint != null)
+            CombatVfx.SpawnMuzzleFlash(muzzlePoint);
 
         // 4. Fire sound
         if (fireSound != null && audioSource != null)
@@ -108,6 +146,13 @@ public class Handgun : MonoBehaviour
             player.AddRecoil(cameraRecoilPitch,
                 Random.Range(-cameraRecoilYaw, cameraRecoilYaw));
         }
+    }
+
+    private static Transform ResolveOwner()
+    {
+        if (PlayerInventory.instance != null) return PlayerInventory.instance.transform;
+        if (MobilePlayerController.instance != null) return MobilePlayerController.instance.transform;
+        return null;
     }
 
     private IEnumerator PlayMuzzleFlash()
