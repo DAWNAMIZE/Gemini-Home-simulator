@@ -136,9 +136,42 @@ MonoBehaviour:
   maxMoveSpeed: 12
   acceleration: 11.6
   deceleration: 12.3
+  movementSmoothTime: 0.06
+  airControl: 0.65
   gravity: -10.5
+  jumpHeight: 1.35
+  coyoteTime: 0.12
+  jumpBufferTime: 0.12
+  fallGravityMultiplier: 1.7
+  terminalVelocity: -30
+  dashSpeed: 18
+  dashDuration: 0.16
+  dashCooldown: 0.85
+  dashEndSpeed: 0.35
+  dashFovKick: 8
+  dashFovReturnSpeed: 7
+  dashTilt: 7
+  dashTiltAttackSpeed: 28
+  dashTiltReturnSpeed: 7
+  dashPitchKick: 2.2
+  dashPitchReturnSpeed: 9
+  dashShakeAngle: 0.45
+  dashShakeFrequency: 32
+  grappleCarryDrag: 0.8
+  grappleCarrySteer: 2.6
+  grappleCarryLandSettle: 8
+  landingImpactMinSpeed: 11.5
+  landingImpactMaxSpeed: 24
+  landingShakeAngle: 2.2
+  landingShakeFrequency: 24
+  landingShakeDuration: 0.38
+  landingShakeRollRatio: 0.55
+  landingImpactPrefab: {fileID: 5034656251238326012, guid: 9de2fa19f0390d44491264d9cab8cec5, type: 3}
+  landingImpactEffectScale: 0.35
+  landingImpactEffectLifetime: 2.6
   lookSensitivity: 94.5
   lookSmoothTime: 0.014
+  rotationSmoothTime: 0.02
   maxLookAngle: 80
   recoilReturnSpeed: 11
   maxRecoilPitch: 12
@@ -186,6 +219,8 @@ MonoBehaviour:
   thirstRate: 0.5
   hygieneRate: 0.1
   stressRatePassive: 0.1
+  lowStatThreshold: 0.5
+  lowStatHealthDrain: 0.25
   bloodOverlay: {fileID: 0}
   heartbeatSFX: {fileID: 0}
   coughSFX: {fileID: 0}
@@ -203,10 +238,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInventory
   unlockedRecipes: []
+  weaponSlots: []
   backpackItems: []
+  maxBackpackItems: 12
   playerHand: {fileID: 1048720113392027302}
   dropSpawnPoint: {fileID: 4275696279863610854}
   selectedSlotIndex: -1
+  selectedWeaponSlotIndex: -1
   currentlyHeldModel: {fileID: 0}
 --- !u!1 &5006119931495873488
 GameObject:
@@ -424,6 +462,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCameraBob
   bobSpeed: 12
   bobAmount: 0.05
+  referenceSpeed: 4.5
+  bobStrength: 0.72
+  scaleWithPlayerSpeed: 1
   playerBody: {fileID: 5102977637981659289}
   footstepSource: {fileID: 0}
   footstepSounds:

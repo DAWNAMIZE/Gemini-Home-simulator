@@ -17,7 +17,7 @@ MonoBehaviour:
   recipeIcon: {fileID: 0}
   isUnlocked: 1
   finishedDishPrefab: {fileID: 6920902703903202863, guid: ded2f30e3a7ab4042a64818c771b2426, type: 3}
-  cookTime: 5
+  cookTime: 12
   requiredIngredients:
   - Bitterleaf
   - Palm oil

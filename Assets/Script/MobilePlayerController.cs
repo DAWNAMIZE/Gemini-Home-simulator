@@ -72,6 +72,13 @@ public class MobilePlayerController : MonoBehaviour
     public float landingShakeDuration = 0.38f;
     [Tooltip("How much of the landing shake goes into camera roll.")]
     [Range(0f, 1f)] public float landingShakeRollRatio = 0.55f;
+    [Tooltip("Smoke AOE explosion prefab spawned where the player hits the ground. " +
+             "Leave empty to use the built-in dust effect.")]
+    public GameObject landingImpactPrefab;
+    [Tooltip("Base scale of the landing smoke effect. Strength adds up to 25% more.")]
+    public float landingImpactEffectScale = 0.35f;
+    [Tooltip("Seconds before the landing smoke effect is removed.")]
+    public float landingImpactEffectLifetime = 2.6f;
 
     [Header("Look")]
     public float lookSensitivity = 120f;
@@ -397,12 +404,48 @@ public class MobilePlayerController : MonoBehaviour
         {
             Vector3 feet = new Vector3(transform.position.x,
                 controller.bounds.min.y + 0.03f, transform.position.z);
-            CombatVfx.SpawnLandingImpact(feet, strength);
+
+            if (landingImpactPrefab != null)
+                SpawnLandingSmoke(feet, strength);
+            else
+                CombatVfx.SpawnLandingImpact(feet, strength);
         }
 
         landingShakeStrength = Mathf.Lerp(0.6f, 1f, strength);
         float duration = Mathf.Max(0.05f, landingShakeDuration);
         landingShakeTime = duration * Mathf.Lerp(0.75f, 1.15f, strength);
+    }
+
+    /// <summary>
+    /// Spawns the authored smoke explosion at the player's feet as a one-shot
+    /// effect. The prefab loops by default, so every system is switched to a
+    /// single burst and cleaned up after its particles have faded.
+    /// </summary>
+    private void SpawnLandingSmoke(Vector3 feet, float strength)
+    {
+        GameObject effect = Instantiate(landingImpactPrefab,
+            feet + Vector3.up * 0.02f, Quaternion.identity);
+        effect.name = "LandingSmokeAOE";
+
+        float scale = Mathf.Max(0.01f, landingImpactEffectScale) *
+            Mathf.Lerp(0.8f, 1.25f, Mathf.Clamp01(strength));
+        effect.transform.localScale = Vector3.one * scale;
+
+        ParticleSystem[] systems =
+            effect.GetComponentsInChildren<ParticleSystem>(true);
+        for (int i = 0; i < systems.Length; i++)
+        {
+            ParticleSystem system = systems[i];
+            if (system == null) continue;
+
+            ParticleSystem.MainModule main = system.main;
+            main.loop = false;
+            main.playOnAwake = true;
+            system.Play();
+        }
+
+        TransientVfx cleanup = effect.AddComponent<TransientVfx>();
+        cleanup.lifetime = Mathf.Max(0.5f, landingImpactEffectLifetime);
     }
 
     private void UpdateLandingShake(float deltaTime)

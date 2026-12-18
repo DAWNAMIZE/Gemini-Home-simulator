@@ -487,6 +487,11 @@ MonoBehaviour:
   state: 0
   foodMesh: {fileID: 0}
   steamParticles: {fileID: 0}
+  smokeLocalOffset: {x: 0, y: 0, z: 0}
+  smokeEmissionRate: 14
+  smokePuffScale: 1
+  smokePrefab: {fileID: 2886950366143268859, guid: 253510ecf8d65454aa4d811cffb5a8f8, type: 3}
+  smokePrefabScale: 0.075
   placedSound: {fileID: 0}
   cookingLoopSound: {fileID: 0}
   foodReadySound: {fileID: 0}

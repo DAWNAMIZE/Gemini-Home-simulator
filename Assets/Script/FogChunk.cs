@@ -33,6 +33,7 @@ public class FogChunk : MonoBehaviour
     private BoxCollider solid;
     private Bounds cachedBounds;
     private ParticleSystemRenderer[] fogRenderers;
+    private float[] fogBaseRates;
     private MaterialPropertyBlock burnBlock;
     private Vector3 lastBurnPoint;
     private Vector3 appliedBurnPoint;
@@ -62,15 +63,21 @@ public class FogChunk : MonoBehaviour
         if (fogParticles == null)
         {
             fogRenderers = new ParticleSystemRenderer[0];
+            fogBaseRates = new float[0];
             return;
         }
 
         fogRenderers = new ParticleSystemRenderer[fogParticles.Length];
+        fogBaseRates = new float[fogParticles.Length];
         for (int i = 0; i < fogParticles.Length; i++)
         {
             if (fogParticles[i] == null) continue;
             fogRenderers[i] =
                 fogParticles[i].GetComponent<ParticleSystemRenderer>();
+            // Remember the authored emission rate so burning can thin the
+            // smoke proportionally instead of dropping straight to zero.
+            fogBaseRates[i] = Mathf.Max(0f,
+                fogParticles[i].emission.rateOverTimeMultiplier);
         }
     }
 
@@ -235,11 +242,18 @@ public class FogChunk : MonoBehaviour
 
         if (fogParticles != null)
         {
-            foreach (ParticleSystem particles in fogParticles)
+            if (fogBaseRates == null || fogBaseRates.Length != fogParticles.Length)
+                CacheFogRenderers();
+
+            for (int i = 0; i < fogParticles.Length; i++)
             {
+                ParticleSystem particles = fogParticles[i];
                 if (particles == null) continue;
                 ParticleSystem.EmissionModule emission = particles.emission;
-                emission.rateOverTimeMultiplier = fraction;
+                float baseRate = fogBaseRates != null && i < fogBaseRates.Length
+                    ? fogBaseRates[i]
+                    : 0f;
+                emission.rateOverTimeMultiplier = baseRate * fraction;
             }
         }
 

@@ -20,7 +20,7 @@ public class Recipe : ScriptableObject
     [Tooltip("Which Nigerian cuisine this dish belongs to. Used by the phone grocery list.")]
     public NigerianCuisine cuisine = NigerianCuisine.Igbo;
     public GameObject finishedDishPrefab; // Matches PortablePot
-    public float cookTime = 4f;           // Matches PortablePot
+    public float cookTime = 12f;          // Matches PortablePot
 
     [Header("Ingredients")]
     [Tooltip("Ingredient names required by this dish. Matched against ItemReference.itemName.")]

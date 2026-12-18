@@ -24,6 +24,13 @@ public class PortablePot : MonoBehaviour, IInteractable
     [Tooltip("Scales the size of each smoke puff.")]
     public float smokePuffScale = 1f;
 
+    [Tooltip("Authored smoke prefab (Smoke ground). Falls back to a runtime " +
+             "puff when empty.")]
+    public GameObject smokePrefab;
+
+    [Tooltip("Base scale applied to the authored smoke prefab.")]
+    public float smokePrefabScale = 0.075f;
+
     [Header("Audio (Optional)")]
     [Tooltip("Played when the pot is placed on the stove.")]
     public AudioClip placedSound;
@@ -500,8 +507,52 @@ public class PortablePot : MonoBehaviour, IInteractable
             ? CalculateSmokeAnchor()
             : smokeLocalOffset;
 
+        if (smokePrefab != null)
+        {
+            steamParticles = CreatePrefabSmoke(offset);
+            if (steamParticles != null) return;
+        }
+
         steamParticles = CookingSmokeEffect.Create(
             transform, offset, smokeEmissionRate, smokePuffScale);
+    }
+
+    /// <summary>
+    /// Instantiates the authored ground-smoke prefab above the pot. The prefab
+    /// is scaled down and its emission rate matched to the pot so the same
+    /// effect works for both the stove and a handheld pot.
+    /// </summary>
+    private GameObject CreatePrefabSmoke(Vector3 localPosition)
+    {
+        GameObject smoke = Instantiate(smokePrefab, transform);
+        smoke.name = "CookingSmoke";
+        smoke.SetActive(false);
+        smoke.transform.localPosition = localPosition;
+        smoke.transform.localRotation = Quaternion.identity;
+        smoke.transform.localScale = Vector3.one *
+            Mathf.Max(0.001f, smokePrefabScale) *
+            Mathf.Max(0.01f, smokePuffScale);
+
+        ParticleSystem[] systems =
+            smoke.GetComponentsInChildren<ParticleSystem>(true);
+        float requestedRate = Mathf.Max(1f, smokeEmissionRate);
+
+        for (int i = 0; i < systems.Length; i++)
+        {
+            ParticleSystem system = systems[i];
+            if (system == null) continue;
+
+            ParticleSystem.MainModule main = system.main;
+            main.loop = true;
+            main.playOnAwake = false;
+
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.rateOverTimeMultiplier = requestedRate;
+
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        return smoke;
     }
 
     /// <summary>Places the emitter just above the centre of the pot's mesh.</summary>
