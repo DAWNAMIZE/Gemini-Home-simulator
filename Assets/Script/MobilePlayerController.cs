@@ -619,6 +619,10 @@ public class MobilePlayerController : MonoBehaviour
 
     public void Interact()
     {
+        // While a power is armed this HUD button is STRIKE, not Interact.
+        PowerController power = PowerController.instance;
+        if (power != null && power.HandleInteractButton()) return;
+
         DoInteract();
     }
 

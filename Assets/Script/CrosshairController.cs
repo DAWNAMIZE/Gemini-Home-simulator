@@ -16,17 +16,38 @@ public class CrosshairController : MonoBehaviour
 
     void Start()
     {
-        camTransform = Camera.main.transform;
+        Camera mainCamera = Camera.main;
+        if (mainCamera != null) camTransform = mainCamera.transform;
         if (crosshairImage == null) crosshairImage = GetComponent<Image>();
     }
 
     void Update()
     {
+        if (crosshairImage == null) return;
+
+        // While a power is armed the crosshair takes the power's accent color
+        // so targeting reads clearly against the world.
+        PowerController power = PowerController.instance;
+        if (power != null && power.IsArmed)
+        {
+            Color accent = power.AccentColor;
+            float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 6f);
+            crosshairImage.color = new Color(accent.r, accent.g, accent.b, Mathf.Lerp(0.78f, 1f, pulse));
+            return;
+        }
+
         CheckInteraction();
     }
 
     void CheckInteraction()
     {
+        if (camTransform == null)
+        {
+            Camera mainCamera = Camera.main;
+            if (mainCamera != null) camTransform = mainCamera.transform;
+        }
+        if (camTransform == null) return;
+
         // Fire a ray from the center of the screen
         Ray ray = new Ray(camTransform.position, camTransform.forward);
         RaycastHit hit;

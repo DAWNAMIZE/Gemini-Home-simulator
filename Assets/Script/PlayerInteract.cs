@@ -23,6 +23,17 @@ public class PlayerInteract : MonoBehaviour
 
     void Update()
     {
+        // The power system owns the Interact button while a power is armed:
+        // it is relabelled STRIKE and must stay visible regardless of what
+        // the camera is pointing at.
+        PowerController power = PowerController.instance;
+        if (power != null && power.IsArmed)
+        {
+            interactButtonInitialized = false;
+            interactButtonVisible = false;
+            return;
+        }
+
         UpdateInteractButtonVisibility();
 
         if (inputManager != null && inputManager.InteractPressed)
