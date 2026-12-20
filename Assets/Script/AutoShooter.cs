@@ -11,6 +11,8 @@ public class AutoShooter : MonoBehaviour
     [Tooltip("Maximum distance checked from the camera.")]
     public float range = 80f;
     public LayerMask hitMask = ~0;
+    [Tooltip("Half-angle of the aim assist cone around the crosshair, in degrees. Pistols only.")]
+    public float aimAssistAngle = AimAssist.DefaultAngle;
 
     [Header("Fire")]
     [Tooltip("Seconds between automatic shots or swings.")]
@@ -51,40 +53,58 @@ public class AutoShooter : MonoBehaviour
         Ray ray = new Ray(cam.transform.position, cam.transform.forward);
         RaycastHit[] hits = Physics.RaycastAll(ray, range, hitMask,
             QueryTriggerInteraction.Ignore);
-        if (hits == null || hits.Length == 0) return;
 
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
-        foreach (RaycastHit hit in hits)
+        Collider targetCollider = null;
+        if (hits != null && hits.Length > 0)
         {
-            if (hit.collider == null) continue;
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-            // Ignore the player's own body and the weapon in their hand.
-            if (hit.collider.transform.IsChildOf(inventory.transform)) continue;
-            if (hit.collider.transform.IsChildOf(held.transform)) continue;
-
-            // The first real object in front of the crosshair decides whether
-            // the shot is clear. Walls and props block the attack.
-            if (!IsEnemy(hit.collider)) return;
-
-            nextFireTime = Time.time + Mathf.Max(0.05f, fireInterval);
-
-            if (weapon != null && weapon.isPistol)
+            foreach (RaycastHit hit in hits)
             {
-                int ammoBefore = WeaponInstance.PistolAmmo;
-                inventory.FireEquippedWeapon();
+                if (hit.collider == null) continue;
 
-                // The pistol's visual bullet is optional, so apply the hit
-                // directly once the shot actually consumes a round.
-                if (WeaponInstance.PistolAmmo < ammoBefore)
-                    DamageEnemy(hit.collider, pistolDamage);
-            }
-            else
-            {
-                inventory.FireEquippedWeapon();
-            }
+                // Ignore the player's own body and the weapon in their hand.
+                if (hit.collider.transform.IsChildOf(inventory.transform)) continue;
+                if (hit.collider.transform.IsChildOf(held.transform)) continue;
 
-            return;
+                // The first real object in front of the crosshair decides whether
+                // the direct shot is clear. Walls and props block the attack.
+                if (IsEnemy(hit.collider)) targetCollider = hit.collider;
+                break;
+            }
+        }
+
+        bool pistol = weapon != null && weapon.isPistol;
+
+        // Mobile aim assist: when the crosshair is just off an enemy (for
+        // example while dragging the look stick), gently snap pistol shots to
+        // the closest enemy in a narrow cone with a clear line of sight. Melee
+        // still requires a direct hit so swings cannot reach across a room.
+        if (targetCollider == null && pistol)
+        {
+            AimAssist.AssistTarget assist;
+            if (!AimAssist.TryFindTarget(cam, aimAssistAngle, range, out assist))
+                return;
+            targetCollider = assist.collider;
+        }
+
+        if (targetCollider == null) return;
+
+        nextFireTime = Time.time + Mathf.Max(0.05f, fireInterval);
+
+        if (pistol)
+        {
+            int ammoBefore = WeaponInstance.PistolAmmo;
+            inventory.FireEquippedWeapon();
+
+            // The pistol's visual bullet is optional, so apply the hit
+            // directly once the shot actually consumes a round.
+            if (WeaponInstance.PistolAmmo < ammoBefore)
+                DamageEnemy(targetCollider, pistolDamage);
+        }
+        else
+        {
+            inventory.FireEquippedWeapon();
         }
     }
 

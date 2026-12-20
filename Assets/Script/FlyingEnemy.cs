@@ -48,6 +48,8 @@ public class FlyingEnemy : MonoBehaviour
     public float projectileForce = 22f;
     public float projectileDamage = 8f;
     public int barricadeDamagePerHit = 1;
+    [Tooltip("Radius used when probing around obstacles while hunting for a clear shot.")]
+    public float obstacleProbeRadius = 0.32f;
 
     [Header("Health")]
     public int health = 60;
@@ -83,6 +85,8 @@ public class FlyingEnemy : MonoBehaviour
     private float nextFireTime;
     private float bobPhase;
     private float orbitOffset;
+
+    private static readonly RaycastHit[] ClearHits = new RaycastHit[24];
 
     public bool HasEnteredHouse => enteredHouse;
 
@@ -229,7 +233,22 @@ public class FlyingEnemy : MonoBehaviour
 
     private void AcquirePlayer()
     {
-        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        if (PlayerVitals.instance != null)
+        {
+            player = PlayerVitals.instance.transform;
+            return;
+        }
+
+        GameObject playerObject = null;
+        try
+        {
+            playerObject = GameObject.FindGameObjectWithTag("Player");
+        }
+        catch (UnityException)
+        {
+            // "Player" tag missing in a test scene; fall back to PlayerVitals.
+        }
+
         if (playerObject != null)
         {
             player = playerObject.transform;
@@ -238,6 +257,15 @@ public class FlyingEnemy : MonoBehaviour
 
         PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
         if (vitals != null) player = vitals.transform;
+    }
+
+    private bool IsPlayerDead()
+    {
+        if (PlayerVitals.instance != null && PlayerVitals.instance.isDead) return true;
+        if (player == null) return false;
+
+        PlayerVitals vitals = player.GetComponentInParent<PlayerVitals>();
+        return vitals != null && vitals.isDead;
     }
 
     private void ChooseWindow()
@@ -445,7 +473,14 @@ public class FlyingEnemy : MonoBehaviour
 
     private void UpdateAttackPlayer()
     {
-        if (player == null) return;
+        if (player == null)
+        {
+            AcquirePlayer();
+            if (player == null) return;
+        }
+
+        // Stop hunting and shooting once the player is dead.
+        if (IsPlayerDead()) return;
 
         Vector3 aimPoint = PlayerAimPoint();
         Vector3 toTarget = aimPoint - transform.position;
@@ -475,18 +510,77 @@ public class FlyingEnemy : MonoBehaviour
             {
                 Shoot(aimPoint);
                 nextFireTime = Time.time + Mathf.Max(0.2f, playerFireInterval);
-                return;
             }
         }
         else
         {
-            // A wall is in the way. Fly toward the player until there is a
-            // clear shot instead of hovering behind the wall forever.
-            FlyTowards(aimPoint, 1.25f);
+            // A wall is in the way. Steer around it instead of flying straight
+            // through the wall toward the player.
+            Vector3 steer = PickAvoidDirection(aimPoint);
+            float travel = Mathf.Max(1.5f, moveSpeed);
+            FlyTowards(transform.position + steer * travel, 1.2f);
 
             if (distance > 1.2f && Time.time >= nextFireTime)
                 nextFireTime = Time.time + 0.35f;
         }
+    }
+
+    /// <summary>
+    /// Picks a nearby, unobstructed flight direction when the direct path to
+    /// the player is blocked. Tries horizontal detours first, then slight
+    /// climbs so the flier can slip over furniture instead of clipping through
+    /// walls.
+    /// </summary>
+    private Vector3 PickAvoidDirection(Vector3 aimPoint)
+    {
+        Vector3 toTarget = aimPoint - transform.position;
+        Vector3 flat = new Vector3(toTarget.x, 0f, toTarget.z);
+        if (flat.sqrMagnitude < 0.01f) flat = transform.forward;
+        flat.Normalize();
+
+        float probe = Mathf.Max(1.8f, moveSpeed * 0.7f);
+        float[] angles = { 0f, 35f, -35f, 70f, -70f, 105f, -105f, 145f, -145f, 180f };
+
+        for (int i = 0; i < angles.Length; i++)
+        {
+            Vector3 direction = Quaternion.Euler(0f, angles[i], 0f) * flat;
+            direction = (direction + Vector3.up * 0.1f).normalized;
+            if (HasClearPath(direction, probe)) return direction;
+        }
+
+        for (float lift = 0.8f; lift <= 3.2f; lift += 0.8f)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                float angle = (i % 2 == 0 ? 1f : -1f) * (i * 30f);
+                Vector3 direction = Quaternion.Euler(0f, angle, 0f) * flat;
+                direction = (direction + Vector3.up * lift).normalized;
+                if (HasClearPath(direction, probe)) return direction;
+            }
+        }
+
+        return HasClearPath(Vector3.up, probe) ? Vector3.up : -flat;
+    }
+
+    private bool HasClearPath(Vector3 direction, float distance)
+    {
+        float radius = Mathf.Max(0.08f, obstacleProbeRadius);
+        int count = Physics.SphereCastNonAlloc(transform.position, radius,
+            direction, ClearHits, distance, ~0, QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = ClearHits[i];
+            Collider collider = hit.collider;
+            if (collider == null || collider.isTrigger) continue;
+            if (collider.transform.IsChildOf(transform)) continue;
+            if (collider.GetComponentInParent<FlyingEnemy>() != null) continue;
+            if (collider.GetComponentInParent<SporeHive>() != null) continue;
+            if (collider.GetComponentInParent<PlayerVitals>() != null) continue;
+            return false;
+        }
+
+        return true;
     }
 
     private Vector3 PlayerAimPoint()

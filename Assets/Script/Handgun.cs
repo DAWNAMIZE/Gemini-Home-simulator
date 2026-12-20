@@ -33,6 +33,14 @@ public class Handgun : MonoBehaviour
     public float slideKickbackDistance = 0.05f;
     public float slideSpeed = 20f;
 
+    [Header("Aim Assist")]
+    [Tooltip("Allow fired bullets to bend toward an enemy close to the crosshair.")]
+    public bool useAimAssist = true;
+    [Tooltip("Half-angle of the aim assist cone around the crosshair, in degrees.")]
+    public float aimAssistAngle = AimAssist.DefaultAngle;
+    [Tooltip("Maximum distance at which aim assist will pick an enemy.")]
+    public float aimAssistRange = AimAssist.DefaultRange;
+
     [Header("Camera Recoil")]
     [Tooltip("Degrees the camera kicks upward per shot.")]
     public float cameraRecoilPitch = 2.6f;
@@ -73,10 +81,10 @@ public class Handgun : MonoBehaviour
         if (bulletPrefab != null && muzzlePoint != null)
         {
             Transform owner = ResolveOwner();
-            Vector3 direction = muzzlePoint.forward;
+            Vector3 direction = ResolveShotDirection(muzzlePoint);
             Vector3 spawnPosition = muzzlePoint.position + direction * 0.1f;
 
-            GameObject bullet = Instantiate(bulletPrefab, spawnPosition, muzzlePoint.rotation);
+            GameObject bullet = Instantiate(bulletPrefab, spawnPosition, Quaternion.LookRotation(direction, muzzlePoint.up));
             Rigidbody rb = bullet.GetComponent<Rigidbody>();
             if (rb == null) rb = bullet.AddComponent<Rigidbody>();
 
@@ -146,6 +154,31 @@ public class Handgun : MonoBehaviour
             player.AddRecoil(cameraRecoilPitch,
                 Random.Range(-cameraRecoilYaw, cameraRecoilYaw));
         }
+    }
+
+    private Vector3 ResolveShotDirection(Transform muzzle)
+    {
+        Vector3 direction = muzzle.forward;
+
+        if (useAimAssist && aimAssistAngle > 0f)
+        {
+            Camera cam = Camera.main;
+            if (cam == null && MobilePlayerController.instance != null &&
+                MobilePlayerController.instance.cameraHolder != null)
+            {
+                cam = MobilePlayerController.instance.cameraHolder.GetComponent<Camera>();
+            }
+
+            AimAssist.AssistTarget assist;
+            if (AimAssist.TryFindTarget(cam, aimAssistAngle, aimAssistRange, out assist))
+            {
+                Vector3 toTarget = assist.aimPoint - muzzle.position;
+                if (toTarget.sqrMagnitude > 0.01f)
+                    direction = toTarget.normalized;
+            }
+        }
+
+        return direction;
     }
 
     private static Transform ResolveOwner()

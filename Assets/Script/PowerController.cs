@@ -15,6 +15,7 @@ public class PowerController : MonoBehaviour
     public static PowerController instance;
 
     private const int PowerTypeCount = 6;
+    private const float PowerAimAssistAngle = 6f;
 
     private PowerType armedPower = PowerType.None;
     private readonly float[] cooldownEnds = new float[PowerTypeCount];
@@ -977,6 +978,44 @@ public class PowerController : MonoBehaviour
         delta.y = 0f;
         float dist = delta.magnitude;
         inRange = dist <= def.range + 0.001f;
+
+        // Aim assist: when the crosshair is close to a ground enemy inside the
+        // power's range, place the ground marker under that enemy so mobile
+        // players do not have to fight the stick for pixel-perfect placement.
+        AimAssist.AssistTarget assist;
+        if (AimAssist.TryFindTarget(cam, PowerAimAssistAngle, def.range + 8f, out assist))
+        {
+            Vector3 enemyPosition = assist.root != null ? assist.root.position : assist.aimPoint;
+            Vector3 toEnemy = enemyPosition - feet;
+            toEnemy.y = 0f;
+            float enemyDistance = toEnemy.magnitude;
+
+            if (enemyDistance <= def.range + 0.25f)
+            {
+                Vector3 enemyDir = enemyDistance > 0.001f
+                    ? toEnemy / enemyDistance
+                    : GetPlayerFlatForward();
+                float snapDistance = Mathf.Clamp(
+                    Mathf.Min(enemyDistance, def.range), 1.2f, def.range);
+                Vector3 enemyCandidate = feet + enemyDir * snapDistance;
+
+                Vector3 enemySnapped;
+                Vector3 enemySnappedNormal;
+                if (TryGroundSnap(enemyCandidate, feet.y, out enemySnapped, out enemySnappedNormal))
+                {
+                    point = enemySnapped;
+                    normal = enemySnappedNormal;
+                }
+                else
+                {
+                    point = enemyCandidate;
+                    normal = Vector3.up;
+                }
+
+                inRange = true;
+                return;
+            }
+        }
 
         Vector3 flatDir = dist > 0.001f ? delta / dist : GetPlayerFlatForward();
         float clampedDist = Mathf.Clamp(dist, 1.2f, def.range);

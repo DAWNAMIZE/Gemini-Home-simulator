@@ -30,11 +30,13 @@ public class MobilePlayerController : MonoBehaviour
     public float terminalVelocity = -30f;
 
     [Header("Dash")]
-    public float dashSpeed = 18f;
-    public float dashDuration = 0.16f;
+    [Tooltip("Initial dash speed in metres per second. 26 x 0.2s covers about 3.6 m.")]
+    public float dashSpeed = 26f;
+    [Tooltip("How long the dash burst lasts, in seconds.")]
+    public float dashDuration = 0.2f;
     public float dashCooldown = 0.85f;
     [Tooltip("Fraction of dash speed kept at the end so it blends into running.")]
-    [Range(0f, 1f)] public float dashEndSpeed = 0.35f;
+    [Range(0f, 1f)] public float dashEndSpeed = 0.4f;
     [Tooltip("Camera field-of-view punch while dashing, in degrees.")]
     public float dashFovKick = 8f;
     public float dashFovReturnSpeed = 7f;
@@ -75,7 +77,7 @@ public class MobilePlayerController : MonoBehaviour
     [Tooltip("Smoke AOE explosion prefab spawned where the player hits the ground. " +
              "Leave empty to use the built-in dust effect.")]
     public GameObject landingImpactPrefab;
-    [Tooltip("Base scale of the landing smoke effect. Strength adds up to 25% more.")]
+    [Tooltip("Base scale of the landing smoke effect. Full-strength high falls scale it up by 2.6x.")]
     public float landingImpactEffectScale = 0.35f;
     [Tooltip("Seconds before the landing smoke effect is removed.")]
     public float landingImpactEffectLifetime = 2.6f;
@@ -427,8 +429,11 @@ public class MobilePlayerController : MonoBehaviour
             feet + Vector3.up * 0.02f, Quaternion.identity);
         effect.name = "LandingSmokeAOE";
 
-        float scale = Mathf.Max(0.01f, landingImpactEffectScale) *
-            Mathf.Lerp(0.8f, 1.25f, Mathf.Clamp01(strength));
+        // Scale the whole effect so the shockwave radius grows strongly with
+        // fall height: a medium drop stays tidy, high falls fill the floor.
+        float fall = Mathf.Clamp01(strength);
+        float radiusMultiplier = Mathf.Lerp(0.9f, 2.6f, Mathf.Pow(fall, 1.15f));
+        float scale = Mathf.Max(0.01f, landingImpactEffectScale) * radiusMultiplier;
         effect.transform.localScale = Vector3.one * scale;
 
         ParticleSystem[] systems =
@@ -478,6 +483,10 @@ public class MobilePlayerController : MonoBehaviour
 
     /// <summary>True when a dash can be started (used to dim the UI button).</summary>
     public bool CanDash => dashTimer <= 0f && dashCooldownTimer <= 0f;
+
+    /// <summary>Cooldown remaining as 0..1 for the dash button ring/fill.</summary>
+    public float DashCooldownFraction =>
+        dashCooldown > 0.0001f ? Mathf.Clamp01(dashCooldownTimer / dashCooldown) : 0f;
 
     /// <summary>
     /// Used by PlayerGrapple while a rope is attached. Replaces normal

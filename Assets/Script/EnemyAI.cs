@@ -24,6 +24,14 @@ public class EnemyAI : MonoBehaviour
     public Transform firePoint;
     public float projectileForce = 15f;
     public float fireRate = 1.5f;
+    [Tooltip("How fast the enemy turns to face its target or movement direction.")]
+    public float turnSpeed = 8f;
+    [Tooltip("Eye height above the enemy pivot used for line-of-sight checks when there is no fire point.")]
+    public float eyeHeight = 1.25f;
+    [Tooltip("Seconds the enemy keeps chasing after being damaged, even from outside its normal chase range.")]
+    public float provokedDuration = 8f;
+    [Tooltip("How often the NavMesh destination is refreshed while chasing.")]
+    public float repathInterval = 0.25f;
 
     [Header("Door Entry")]
     [Tooltip("Damage dealt to a closed door each hit.")]
@@ -35,10 +43,19 @@ public class EnemyAI : MonoBehaviour
     [Tooltip("Safety timeout for walking through an open door.")]
     public float doorPassTimeout = 8f;
 
+    private static readonly RaycastHit[] LosHits = new RaycastHit[32];
+    private const float ProvokedChaseRange = 80f;
+
     private float nextFireTime;
     private float nextDoorAttackTime;
     private Transform targetPlayer;
+    private PlayerVitals targetVitals;
     private NavMeshAgent agent;
+
+    private float provokedUntil;
+    private Vector3 lastDestination;
+    private float lastDestinationTime = -999f;
+    private bool hasDestination;
 
     private Door entryDoor;
     private bool doorEntryActive;
@@ -48,20 +65,56 @@ public class EnemyAI : MonoBehaviour
     private float doorPassStartTime;
     private Vector3 doorExitPoint;
 
+    private bool AgentOnNavMesh =>
+        agent != null && agent.enabled && agent.isOnNavMesh;
+
+    private bool IsProvoked => Time.time < provokedUntil;
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
-        timeSinceLastWander = wanderTimer;
+        if (agent != null)
+        {
+            // Rotation is driven manually so facing the player, steering and
+            // door approach cannot fight the NavMeshAgent's own rotation.
+            agent.updateRotation = false;
+        }
 
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
-        if (playerObj != null) targetPlayer = playerObj.transform;
+        timeSinceLastWander = wanderTimer;
+        AcquirePlayer();
     }
 
     void Update()
     {
-        if (targetPlayer == null) return;
+        if (!EnsurePlayer())
+        {
+            StopAgent();
+            return;
+        }
 
-        float distanceToPlayer = Vector3.Distance(transform.position, targetPlayer.position);
+        // A dead player is no longer a target. Halt cleanly so enemies do not
+        // keep firing at (or shoving into) the corpse / game-over screen.
+        if (targetVitals != null && targetVitals.isDead)
+        {
+            StopAgent();
+            if (doorEntryActive)
+            {
+                doorEntryActive = false;
+                ReleaseDoor();
+            }
+            return;
+        }
+
+        // Recover if the agent somehow lost the NavMesh (spawned slightly off
+        // it, pushed off a ledge, etc.).
+        RecoverNavMesh();
+
+        Vector3 toPlayer = targetPlayer.position - transform.position;
+        toPlayer.y = 0f;
+        float distanceToPlayer = toPlayer.magnitude;
+        float chaseLimit = IsProvoked
+            ? Mathf.Max(chaseRange, ProvokedChaseRange)
+            : chaseRange;
 
         // The enemy may only cross between inside and outside through a door.
         // If a door separates it from the player, that door becomes the goal.
@@ -69,8 +122,8 @@ public class EnemyAI : MonoBehaviour
 
         bool shouldUseDoor = separatingDoor != null &&
             (doorEntryActive ||
-             distanceToPlayer <= chaseRange ||
-             separatingDoor.HorizontalDistanceTo(transform.position) <= chaseRange);
+             distanceToPlayer <= chaseLimit ||
+             separatingDoor.HorizontalDistanceTo(transform.position) <= chaseLimit);
 
         if (shouldUseDoor)
         {
@@ -85,7 +138,103 @@ public class EnemyAI : MonoBehaviour
             ReleaseDoor();
         }
 
-        UpdateCombat(distanceToPlayer);
+        UpdateCombat(distanceToPlayer, chaseLimit);
+    }
+
+    // ------------------------------------------------------------------
+    // TARGET TRACKING
+    // ------------------------------------------------------------------
+
+    private bool EnsurePlayer()
+    {
+        if (targetPlayer != null)
+        {
+            if (targetVitals == null)
+                targetVitals = targetPlayer.GetComponentInParent<PlayerVitals>();
+            return true;
+        }
+
+        return AcquirePlayer();
+    }
+
+    private bool AcquirePlayer()
+    {
+        targetPlayer = null;
+        targetVitals = null;
+
+        GameObject playerObj = null;
+        try
+        {
+            playerObj = GameObject.FindGameObjectWithTag("Player");
+        }
+        catch (UnityException)
+        {
+            // "Player" tag missing in a test scene; fall back to PlayerVitals.
+        }
+
+        if (playerObj != null)
+            targetPlayer = playerObj.transform;
+
+        if (targetPlayer == null && PlayerVitals.instance != null)
+            targetPlayer = PlayerVitals.instance.transform;
+
+        if (targetPlayer == null)
+        {
+            PlayerVitals vitals = FindAnyObjectByType<PlayerVitals>();
+            if (vitals != null) targetPlayer = vitals.transform;
+        }
+
+        if (targetPlayer != null)
+            targetVitals = targetPlayer.GetComponentInParent<PlayerVitals>();
+
+        return targetPlayer != null;
+    }
+
+    // ------------------------------------------------------------------
+    // NAVMESH HELPERS
+    // ------------------------------------------------------------------
+
+    private void RecoverNavMesh()
+    {
+        if (agent == null || !agent.enabled) return;
+        if (agent.isOnNavMesh) return;
+
+        NavMeshHit hit;
+        if (NavMesh.SamplePosition(transform.position, out hit, 8f, NavMesh.AllAreas))
+        {
+            if (agent.Warp(hit.position))
+            {
+                hasDestination = false;
+                lastDestinationTime = -999f;
+            }
+        }
+    }
+
+    private void StopAgent()
+    {
+        if (agent == null || !agent.enabled) return;
+        if (agent.isOnNavMesh && !agent.isStopped)
+            agent.isStopped = true;
+    }
+
+    private void MoveTo(Vector3 destination, bool force = false)
+    {
+        if (agent == null || !agent.enabled) return;
+        if (!agent.isOnNavMesh) RecoverNavMesh();
+        if (!agent.isOnNavMesh) return;
+
+        if (agent.isStopped) agent.isStopped = false;
+
+        float now = Time.time;
+        bool moved = (destination - lastDestination).sqrMagnitude > 0.1225f; // 0.35 m
+        if (!force && hasDestination && !moved &&
+            now - lastDestinationTime < Mathf.Max(0.05f, repathInterval))
+            return;
+
+        agent.SetDestination(destination);
+        lastDestination = destination;
+        lastDestinationTime = now;
+        hasDestination = true;
     }
 
     // ------------------------------------------------------------------
@@ -113,22 +262,21 @@ public class EnemyAI : MonoBehaviour
 
         bool inAttackRange = door.HorizontalDistanceTo(transform.position) <= doorAttackRange;
 
-        if (agent.isOnNavMesh)
+        if (inAttackRange)
         {
-            agent.isStopped = inAttackRange;
+            StopAgent();
+            FacePoint(door.Center);
 
-            if (!inAttackRange)
-                agent.SetDestination(door.GetApproachPoint(transform.position));
+            if (Time.time >= nextDoorAttackTime)
+            {
+                door.TakeDamage(doorAttackDamage);
+                nextDoorAttackTime = Time.time + Mathf.Max(0.05f, doorAttackInterval);
+            }
         }
-
-        if (!inAttackRange) return;
-
-        FacePoint(door.Center);
-
-        if (Time.time >= nextDoorAttackTime)
+        else
         {
-            door.TakeDamage(doorAttackDamage);
-            nextDoorAttackTime = Time.time + Mathf.Max(0.05f, doorAttackInterval);
+            MoveTo(door.GetApproachPoint(transform.position));
+            FaceVelocityOr(door.GetApproachPoint(transform.position) - transform.position);
         }
     }
 
@@ -148,22 +296,12 @@ public class EnemyAI : MonoBehaviour
 
         door.EnsureNavLink(agent != null ? agent.agentTypeID : 0);
 
-        if (agent != null && agent.isOnNavMesh)
-        {
-            agent.isStopped = false;
-            agent.SetDestination(doorExitPoint);
-        }
+        MoveTo(doorExitPoint, true);
     }
 
     private void ContinuePassingDoor(Door door)
     {
-        if (agent != null && agent.isOnNavMesh)
-        {
-            agent.isStopped = false;
-
-            if (!agent.hasPath || (agent.destination - doorExitPoint).sqrMagnitude > 0.25f)
-                agent.SetDestination(doorExitPoint);
-        }
+        MoveTo(doorExitPoint, true);
 
         if (Time.time - doorPassStartTime <= doorPassTimeout) return;
 
@@ -171,10 +309,11 @@ public class EnemyAI : MonoBehaviour
         bool crossed = sideDistance * doorEntrySide < 0f;
 
         // Last-resort fallback if the NavMesh link could not be traversed.
-        if (!crossed && agent != null && agent.isOnNavMesh &&
+        if (!crossed && AgentOnNavMesh &&
             door.HorizontalDistanceTo(transform.position) <= doorAttackRange + 0.5f)
         {
             agent.Warp(doorExitPoint);
+            hasDestination = false;
         }
 
         ReleaseDoor();
@@ -198,97 +337,229 @@ public class EnemyAI : MonoBehaviour
     {
         ReleaseDoor();
         doorEntryActive = false;
+        hasDestination = false;
     }
 
     // ------------------------------------------------------------------
     // NORMAL COMBAT
     // ------------------------------------------------------------------
 
-    private void UpdateCombat(float distanceToPlayer)
+    private void UpdateCombat(float distanceToPlayer, float chaseLimit)
     {
         if (agent == null) return;
 
-        if (distanceToPlayer <= attackRange)
+        Vector3 aimPoint = GetPlayerAimPoint();
+        bool hasLineOfSight = HasLineOfSight(aimPoint);
+        bool inAttackRange = distanceToPlayer <= attackRange;
+
+        if (inAttackRange && hasLineOfSight)
         {
-            // State 1: Attack
-            if (agent.isOnNavMesh) agent.isStopped = true;
-            AimAtPlayer();
+            // State 1: Attack. Only shoot with a clear line of sight, and aim
+            // the projectile from the actual fire point toward the player.
+            StopAgent();
+            AimAtPlayer(aimPoint);
 
             if (Time.time >= nextFireTime)
             {
-                Shoot();
+                Shoot(aimPoint);
                 nextFireTime = Time.time + (1f / Mathf.Max(0.01f, fireRate));
             }
+            return;
         }
-        else if (distanceToPlayer <= chaseRange)
+
+        if (inAttackRange || distanceToPlayer <= chaseLimit)
         {
-            // State 2: Chase
-            if (agent.isOnNavMesh)
-            {
-                agent.isStopped = false;
-                agent.SetDestination(targetPlayer.position);
-            }
+            // State 2: Chase. Also used when the player is inside attack range
+            // but a wall blocks the shot: push toward the player until there
+            // is a clear line of fire instead of shooting at masonry.
+            Vector3 targetPosition = targetPlayer.position;
+            MoveTo(targetPosition);
+
+            if (AgentOnNavMesh && agent.velocity.sqrMagnitude > 0.04f)
+                FaceDirection(agent.velocity);
+            else
+                FaceDirection(targetPosition - transform.position);
+            return;
         }
-        else
+
+        // State 3: Wander randomly.
+        timeSinceLastWander += Time.deltaTime;
+
+        if (AgentOnNavMesh && agent.velocity.sqrMagnitude > 0.04f)
+            FaceDirection(agent.velocity);
+
+        if (timeSinceLastWander >= wanderTimer)
         {
-            // State 3: Wander randomly
-            if (agent.isOnNavMesh) agent.isStopped = false;
-            timeSinceLastWander += Time.deltaTime;
-
-            if (timeSinceLastWander >= wanderTimer)
+            timeSinceLastWander = 0f;
+            if (AgentOnNavMesh)
             {
-                Vector3 newPos = RandomNavSphere(transform.position, wanderRadius, -1);
-
-                if (agent.isOnNavMesh)
-                    agent.SetDestination(newPos);
-
-                timeSinceLastWander = 0;
+                Vector3 newPos = PickWanderPoint();
+                if ((newPos - transform.position).sqrMagnitude > 0.5f)
+                    MoveTo(newPos, true);
             }
         }
     }
 
-    private void AimAtPlayer()
+    private Vector3 GetPlayerAimPoint()
     {
-        FacePoint(targetPlayer.position);
+        if (targetPlayer == null) return transform.position + transform.forward;
+
+        CharacterController controller = targetPlayer.GetComponent<CharacterController>();
+        if (controller != null)
+            return controller.bounds.center + Vector3.up * 0.25f;
+
+        Collider collider = targetPlayer.GetComponentInChildren<Collider>();
+        if (collider != null)
+            return collider.bounds.center;
+
+        return targetPlayer.position + Vector3.up * 1.15f;
+    }
+
+    private bool IsPlayerCollider(Collider collider)
+    {
+        if (collider == null) return false;
+        if (targetPlayer != null && collider.transform.IsChildOf(targetPlayer)) return true;
+        if (collider.GetComponentInParent<PlayerVitals>() != null) return true;
+        if (PlayerInventory.instance != null &&
+            collider.transform.IsChildOf(PlayerInventory.instance.transform))
+            return true;
+        return false;
+    }
+
+    /// <summary>
+    /// True when nothing solid (walls, closed doors, props) sits between the
+    /// fire point and the player. Other enemies never block the shot because
+    /// projectiles pass through them.
+    /// </summary>
+    private bool HasLineOfSight(Vector3 targetPoint)
+    {
+        Vector3 origin = firePoint != null
+            ? firePoint.position
+            : transform.position + Vector3.up * eyeHeight;
+        Vector3 toTarget = targetPoint - origin;
+        float distance = toTarget.magnitude;
+        if (distance < 0.05f) return true;
+
+        int count = Physics.RaycastNonAlloc(origin, toTarget / distance, LosHits,
+            distance + 0.25f, ~0, QueryTriggerInteraction.Ignore);
+
+        float nearestDistance = float.MaxValue;
+        Collider nearestCollider = null;
+
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = LosHits[i];
+            Collider collider = hit.collider;
+            if (collider == null) continue;
+            if (collider.transform.IsChildOf(transform)) continue;
+            if (collider.GetComponentInParent<EnemyAI>() != null) continue;
+            if (collider.GetComponentInParent<FlyingEnemy>() != null) continue;
+
+            if (hit.distance < nearestDistance)
+            {
+                nearestDistance = hit.distance;
+                nearestCollider = collider;
+            }
+        }
+
+        // Nothing in the way (or the player somehow has no collider).
+        if (nearestCollider == null) return true;
+
+        return IsPlayerCollider(nearestCollider);
+    }
+
+    private void AimAtPlayer(Vector3 aimPoint)
+    {
+        FacePoint(aimPoint);
     }
 
     private void FacePoint(Vector3 point)
     {
-        Vector3 direction = (point - transform.position);
-        direction.y = 0;
-
-        if (direction.sqrMagnitude > 0.001f)
-        {
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), Time.deltaTime * 5f);
-        }
+        FaceDirection(point - transform.position);
     }
 
-    private void Shoot()
+    private void FaceVelocityOr(Vector3 fallbackDirection)
     {
-        if (enemyProjectilePrefab != null && firePoint != null)
+        if (AgentOnNavMesh && agent.velocity.sqrMagnitude > 0.04f)
+            FaceDirection(agent.velocity);
+        else
+            FaceDirection(fallbackDirection);
+    }
+
+    private void FaceDirection(Vector3 direction)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0004f) return;
+
+        Quaternion target = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        transform.rotation = Quaternion.Slerp(transform.rotation, target,
+            1f - Mathf.Exp(-Mathf.Max(0.1f, turnSpeed) * Time.deltaTime));
+    }
+
+    private void Shoot(Vector3 aimPoint)
+    {
+        if (enemyProjectilePrefab == null) return;
+
+        Vector3 origin = firePoint != null
+            ? firePoint.position
+            : transform.position + Vector3.up * eyeHeight + transform.forward * 0.35f;
+
+        Vector3 direction = aimPoint - origin;
+        if (direction.sqrMagnitude < 0.0001f) return;
+        direction.Normalize();
+
+        Quaternion rotation = Quaternion.LookRotation(direction, Vector3.up);
+        GameObject bullet = Instantiate(enemyProjectilePrefab, origin, rotation);
+
+        Rigidbody rb = bullet.GetComponent<Rigidbody>();
+        if (rb != null)
         {
-            GameObject bullet = Instantiate(enemyProjectilePrefab, firePoint.position, firePoint.rotation);
-            Rigidbody rb = bullet.GetComponent<Rigidbody>();
-            if (rb != null) rb.AddForce(firePoint.forward * projectileForce, ForceMode.Impulse);
+            rb.linearDamping = 0f;
+            rb.angularDamping = 0f;
+            rb.AddForce(direction * projectileForce, ForceMode.Impulse);
         }
     }
 
     public void TakeDamage(int damageAmount)
     {
         health -= damageAmount;
-        if (health > 0) return;
+
+        // Getting hit pulls the enemy into combat even if the player shot from
+        // outside its normal chase range.
+        if (health > 0)
+        {
+            provokedUntil = Time.time + Mathf.Max(0.5f, provokedDuration);
+            EnsurePlayer();
+            return;
+        }
 
         PlayerExperience.AddKillExp(expReward);
         Destroy(gameObject);
     }
 
-    private Vector3 RandomNavSphere(Vector3 origin, float dist, int layermask)
+    private Vector3 PickWanderPoint()
     {
-        Vector3 randDirection = Random.insideUnitSphere * dist;
-        randDirection += origin;
+        Vector3 origin = transform.position;
 
-        if (NavMesh.SamplePosition(randDirection, out NavMeshHit navHit, dist, layermask))
-            return navHit.position;
+        // Try a few times to find a reachable point at a useful distance so
+        // the enemy actually walks somewhere instead of shuffling in place.
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            Vector2 offset = Random.insideUnitCircle * Mathf.Max(0.5f, wanderRadius);
+            Vector3 candidate = origin + new Vector3(offset.x, 0f, offset.y);
+
+            NavMeshHit hit;
+            if (NavMesh.SamplePosition(candidate, out hit, 2.5f, NavMesh.AllAreas) &&
+                (hit.position - origin).sqrMagnitude > 2.25f)
+            {
+                return hit.position;
+            }
+        }
+
+        Vector3 fallback = Random.insideUnitSphere * wanderRadius + origin;
+        NavMeshHit fallbackHit;
+        if (NavMesh.SamplePosition(fallback, out fallbackHit, wanderRadius, NavMesh.AllAreas))
+            return fallbackHit.position;
 
         return origin;
     }

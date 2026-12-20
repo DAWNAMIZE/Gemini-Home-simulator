@@ -90,10 +90,10 @@ MonoBehaviour:
     m_Value: {x: 0.5, y: 0.5}
   intensity:
     m_OverrideState: 1
-    m_Value: 0.34
+    m_Value: 0.24
   smoothness:
     m_OverrideState: 1
-    m_Value: 0.42
+    m_Value: 0.36
   rounded:
     m_OverrideState: 1
     m_Value: 0
@@ -201,7 +201,7 @@ MonoBehaviour:
   active: 1
   intensity:
     m_OverrideState: 1
-    m_Value: 0.1
+    m_Value: 0
 --- !u!114 &7391319092446245454
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -245,10 +245,10 @@ MonoBehaviour:
     m_Value: 1
   intensity:
     m_OverrideState: 1
-    m_Value: 0.25
+    m_Value: 0.05
   response:
     m_OverrideState: 1
-    m_Value: 0.8
+    m_Value: 0.75
   texture:
     m_OverrideState: 0
     m_Value: {fileID: 0}

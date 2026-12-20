@@ -23,14 +23,14 @@ public class HorrorPostFX : MonoBehaviour
     public float responseSpeed = 0.35f;
     [Tooltip("Extra vignette darkness at maximum dread.")]
     public float vignetteBoost = 0.10f;
-    [Tooltip("Extra film grain at maximum dread.")]
-    public float grainBoost = 0.13f;
+    [Tooltip("Extra film grain at maximum dread. Kept low so the image stays crisp.")]
+    public float grainBoost = 0.04f;
     [Tooltip("Extra desaturation (negative saturation) at maximum dread.")]
     public float desaturationBoost = 10f;
     [Tooltip("Extra contrast at maximum dread.")]
     public float contrastBoost = 4f;
-    [Tooltip("Extra chromatic aberration at maximum dread.")]
-    public float aberrationBoost = 0.05f;
+    [Tooltip("Extra chromatic aberration at maximum dread. Kept subtle to avoid smearing the crosshair.")]
+    public float aberrationBoost = 0.025f;
 
     private Volume volume;
     private VolumeProfile profile;
@@ -150,17 +150,19 @@ public class HorrorPostFX : MonoBehaviour
         // A slow breathing pulse only becomes noticeable once things are bad.
         float pulse = Mathf.Sin(Time.unscaledTime * 1.5f) * 0.01f * dread;
 
-        vignette.intensity.value = 0.34f + vignetteBoost * dread + pulse;
-        vignette.smoothness.value = 0.40f + 0.10f * dread;
+        // Keep the base grade clean: the sharpening pass runs after post FX,
+        // so baseline grain and chromatic aberration would only soften it.
+        vignette.intensity.value = 0.24f + vignetteBoost * dread + pulse;
+        vignette.smoothness.value = 0.36f + 0.10f * dread;
         vignette.color.value = Color.Lerp(NightVignette, HurtVignette, hurt * 0.9f);
 
-        filmGrain.intensity.value = 0.25f + grainBoost * dread;
+        filmGrain.intensity.value = 0.03f + grainBoost * dread;
         filmGrain.response.value = 0.75f + 0.15f * dread;
 
-        colorAdjustments.saturation.value = -12f - desaturationBoost * dread;
+        colorAdjustments.saturation.value = -10f - desaturationBoost * dread;
         colorAdjustments.contrast.value = 8f + contrastBoost * dread;
 
-        chromaticAberration.intensity.value = 0.10f + aberrationBoost * dread;
+        chromaticAberration.intensity.value = aberrationBoost * dread;
     }
 
     void OnDestroy()

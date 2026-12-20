@@ -39,6 +39,16 @@ public class MobileInputManager : MonoBehaviour
 
     private bool isCrouching = false;
 
+    // Dash/Jump HUD styling built at runtime so the saved scene stays untouched.
+    private Image dashCooldownFill;
+    private Image dashRingImage;
+    private Image dashIconImage;
+    private TMP_Text dashLabelText;
+
+    private static readonly Color JumpAccent = new Color(0.55f, 0.87f, 1f, 0.95f);
+    private static readonly Color DashAccent = new Color(1f, 0.72f, 0.36f, 0.95f);
+    private const float ActionButtonGap = 14f;
+
     void Start()
     {
         if (screenTouch == null)
@@ -69,30 +79,177 @@ public class MobileInputManager : MonoBehaviour
             jumpButton.gameObject.SetActive(true);
 
         if (dashButton == null && jumpButton != null)
+            dashButton = CreateDashButton(jumpButton);
+
+        if (jumpButton != null)
         {
-            GameObject dashObject = Instantiate(
-                jumpButton.gameObject, jumpButton.transform.parent);
-            dashObject.name = "DashButton";
-            dashObject.SetActive(true);
-            dashButton = dashObject.GetComponent<Button>();
-
-            RectTransform jumpRect = jumpButton.transform as RectTransform;
-            RectTransform dashRect = dashObject.transform as RectTransform;
-            if (jumpRect != null && dashRect != null)
-            {
-                dashRect.anchoredPosition =
-                    jumpRect.anchoredPosition - new Vector2(jumpRect.sizeDelta.x + 10f, 0f);
-            }
-
-            TMP_Text label = dashObject.GetComponentInChildren<TMP_Text>(true);
-            if (label != null) label.text = "Dash";
+            StyleActionButton(jumpButton, MobileHudArt.JumpIcon, "JUMP", JumpAccent,
+                new Color(0.07f, 0.11f, 0.16f, 0.84f), false,
+                out _, out _, out _, out _);
         }
 
         if (dashButton != null)
         {
+            StyleActionButton(dashButton, MobileHudArt.DashIcon, "DASH", DashAccent,
+                new Color(0.15f, 0.10f, 0.06f, 0.84f), true,
+                out dashRingImage, out dashIconImage, out dashLabelText, out dashCooldownFill);
+
             dashButton.onClick.RemoveListener(OnDashClicked);
             dashButton.onClick.AddListener(OnDashClicked);
         }
+
+        UpdateDashButtonState();
+    }
+
+    private Button CreateDashButton(Button template)
+    {
+        Transform parent = template.transform.parent;
+        GameObject dashObject = new GameObject("DashButton",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        dashObject.layer = template.gameObject.layer;
+        dashObject.transform.SetParent(parent, false);
+
+        RectTransform jumpRect = template.transform as RectTransform;
+        RectTransform dashRect = dashObject.transform as RectTransform;
+        if (jumpRect != null && dashRect != null)
+        {
+            dashRect.anchorMin = jumpRect.anchorMin;
+            dashRect.anchorMax = jumpRect.anchorMax;
+            dashRect.pivot = jumpRect.pivot;
+            dashRect.localRotation = jumpRect.localRotation;
+            dashRect.localScale = jumpRect.localScale;
+            dashRect.sizeDelta = jumpRect.sizeDelta;
+            dashRect.anchoredPosition = jumpRect.anchoredPosition -
+                new Vector2(Mathf.Max(0f, jumpRect.sizeDelta.x) + ActionButtonGap, 0f);
+            dashRect.SetAsLastSibling();
+        }
+
+        dashObject.SetActive(true);
+        return dashObject.GetComponent<Button>();
+    }
+
+    /// <summary>
+    /// Turns a plain Button into a round glassy action button with an accent
+    /// ring, a crisp vector icon, a small caption and an optional radial
+    /// cooldown sweep. The Button itself keeps handling clicks as before.
+    /// </summary>
+    private static void StyleActionButton(Button button, Sprite iconSprite, string labelText,
+        Color accent, Color backgroundTint, bool withCooldown,
+        out Image ringImage, out Image iconImage, out TMP_Text labelComponent,
+        out Image cooldownImage)
+    {
+        ringImage = null;
+        iconImage = null;
+        labelComponent = null;
+        cooldownImage = null;
+        if (button == null) return;
+
+        button.transition = Selectable.Transition.ColorTint;
+
+        Image background = button.GetComponent<Image>();
+        if (background == null) background = button.gameObject.AddComponent<Image>();
+        background.sprite = MobileHudArt.Circle;
+        background.type = Image.Type.Simple;
+        background.preserveAspect = true;
+        background.raycastTarget = true;
+        // Base is slightly dimmed so ColorTint's white/highlight can brighten
+        // it and pressed can clearly darken it.
+        background.color = new Color(backgroundTint.r * 0.86f,
+            backgroundTint.g * 0.86f, backgroundTint.b * 0.86f, backgroundTint.a);
+        button.targetGraphic = background;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.70f, 0.70f, 0.70f, 1f);
+        colors.selectedColor = Color.white;
+        colors.disabledColor = new Color(0.62f, 0.62f, 0.62f, 0.92f);
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = 0.07f;
+        button.colors = colors;
+
+        // Reuse the existing caption if the template shipped with one.
+        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label == null)
+        {
+            GameObject labelObject = new GameObject("Label",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            labelObject.layer = button.gameObject.layer;
+            labelObject.transform.SetParent(button.transform, false);
+            label = labelObject.GetComponent<TMP_Text>();
+        }
+
+        Image glow = CreateChildImage(button.transform, "Glow",
+            MobileHudArt.SoftGlow, new Color(accent.r, accent.g, accent.b, 0.22f));
+        StretchRect(glow.rectTransform, 6f, 6f, 6f, 6f);
+
+        ringImage = CreateChildImage(button.transform, "Ring", MobileHudArt.Ring, accent);
+        StretchRect(ringImage.rectTransform, 0f, 0f, 0f, 0f);
+
+        iconImage = CreateChildImage(button.transform, "Icon", iconSprite,
+            new Color(0.96f, 0.98f, 1f, 0.97f));
+        iconImage.preserveAspect = true;
+        RectTransform iconRect = iconImage.rectTransform;
+        iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0.5f, 0.5f);
+        iconRect.sizeDelta = new Vector2(60f, 60f);
+        iconRect.anchoredPosition = new Vector2(0f, 9f);
+
+        labelComponent = label;
+        labelComponent.text = labelText;
+        labelComponent.fontSize = 14f;
+        labelComponent.fontStyle = FontStyles.Bold;
+        labelComponent.characterSpacing = 6f;
+        labelComponent.alignment = TextAlignmentOptions.Center;
+        labelComponent.enableAutoSizing = false;
+        labelComponent.color = accent;
+        labelComponent.raycastTarget = false;
+        RectTransform labelRect = labelComponent.rectTransform;
+        labelRect.SetParent(button.transform, false);
+        labelRect.anchorMin = labelRect.anchorMax = labelRect.pivot = new Vector2(0.5f, 0.5f);
+        labelRect.localScale = Vector3.one;
+        labelRect.localRotation = Quaternion.identity;
+        labelRect.sizeDelta = new Vector2(96f, 20f);
+        labelRect.anchoredPosition = new Vector2(0f, -33f);
+        labelRect.SetAsLastSibling();
+
+        if (withCooldown)
+        {
+            cooldownImage = CreateChildImage(button.transform, "Cooldown",
+                MobileHudArt.Circle, new Color(0.02f, 0.03f, 0.05f, 0.74f));
+            cooldownImage.type = Image.Type.Filled;
+            cooldownImage.fillMethod = Image.FillMethod.Radial360;
+            cooldownImage.fillOrigin = (int)Image.Origin360.Top;
+            cooldownImage.fillClockwise = true;
+            cooldownImage.fillAmount = 0f;
+            cooldownImage.raycastTarget = false;
+            StretchRect(cooldownImage.rectTransform, 0f, 0f, 0f, 0f);
+            cooldownImage.gameObject.SetActive(false);
+        }
+
+        if (button.GetComponent<HudPressBounce>() == null)
+            button.gameObject.AddComponent<HudPressBounce>();
+    }
+
+    private static Image CreateChildImage(Transform parent, string name, Sprite sprite, Color color)
+    {
+        GameObject child = new GameObject(name,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        child.layer = parent.gameObject.layer;
+        child.transform.SetParent(parent, false);
+        Image image = child.GetComponent<Image>();
+        image.sprite = sprite;
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private static void StretchRect(RectTransform rect, float left, float bottom, float right, float top)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.offsetMin = new Vector2(left, bottom);
+        rect.offsetMax = new Vector2(-right, -top);
     }
 
     void Update()
@@ -170,6 +327,34 @@ public class MobileInputManager : MonoBehaviour
         bool ready = controller == null || controller.CanDash;
         if (dashButton.interactable != ready)
             dashButton.interactable = ready;
+
+        float cooldown = controller != null ? controller.DashCooldownFraction : 0f;
+        float readyBlend = 1f - Mathf.Clamp01(cooldown);
+
+        if (dashCooldownFill != null)
+        {
+            bool showSweep = cooldown > 0.001f;
+            if (dashCooldownFill.gameObject.activeSelf != showSweep)
+                dashCooldownFill.gameObject.SetActive(showSweep);
+            if (showSweep) dashCooldownFill.fillAmount = cooldown;
+        }
+
+        if (dashRingImage != null)
+        {
+            dashRingImage.color = Color.Lerp(
+                new Color(0.72f, 0.52f, 0.34f, 0.32f), DashAccent, readyBlend);
+        }
+        if (dashIconImage != null)
+        {
+            dashIconImage.color = Color.Lerp(
+                new Color(0.95f, 0.92f, 0.86f, 0.32f),
+                new Color(1f, 0.97f, 0.9f, 0.98f), readyBlend);
+        }
+        if (dashLabelText != null)
+        {
+            dashLabelText.color = Color.Lerp(
+                new Color(0.78f, 0.62f, 0.42f, 0.38f), DashAccent, readyBlend);
+        }
     }
 
     void OnInteractClicked() => InteractPressed = true;

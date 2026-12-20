@@ -9,6 +9,7 @@ Shader "Survival/LampBeam"
         _ScrollSpeed ("Scroll Speed", Float) = 0.2
         _Pulse ("Pulse", Range(0, 1)) = 0.15
         _Contact ("Fog Contact", Range(0, 1)) = 0
+        [HDR] _ContactColor ("Contact Flare Color", Color) = (1, 0.78, 0.38, 1)
     }
 
     SubShader
@@ -41,6 +42,7 @@ Shader "Survival/LampBeam"
             float _ScrollSpeed;
             float _Pulse;
             float _Contact;
+            float4 _ContactColor;
 
             struct appdata_t
             {
@@ -112,18 +114,31 @@ Shader "Survival/LampBeam"
                     saturate(0.55 + 0.45 * sin(
                         _Time.y * 29.0 + i.texcoord.x * 23.0));
 
+                // Crackling flare where the cone tip meets the fog.
+                float tipBand = smoothstep(0.32, 0.74, i.texcoord.y) *
+                    (1.0 - smoothstep(0.9, 1.0, i.texcoord.y));
+                float crackle = pow(saturate(0.5 + 0.5 * sin(
+                    _Time.y * 41.0 + i.texcoord.x * 37.0 +
+                    i.texcoord.y * 19.0)), 3.0);
+                float tipFlare = contact * tipBand *
+                    (0.4 + 0.6 * crackle) * (0.55 + 0.45 * noiseA);
+
                 float pulse = 1.0 - _Pulse *
                     (0.5 + 0.5 * sin(_Time.y * 9.0));
-                pulse *= 1.0 + contact * 0.26 *
+                pulse *= 1.0 + contact * 0.28 *
                     sin(_Time.y * 33.0 + i.texcoord.x * 11.0);
 
                 float alpha = _Intensity * edge * along * nearFade * noise *
                               pulse * stir;
-                alpha += contactGlow * 0.07;
+                alpha += contactGlow * 0.11 * noise * nearFade;
+                alpha += tipFlare * 0.55;
 
                 float3 tint = _Color.rgb *
-                    (1.0 + contactGlow * 0.18 + contact * 0.06);
-                return fixed4(tint * _Color.a, alpha);
+                    (1.0 + contactGlow * 0.24 + contact * 0.08);
+                tint = lerp(tint, _ContactColor.rgb,
+                    saturate(tipFlare * 0.85 + contactGlow * 0.25));
+                tint *= 1.0 + tipFlare * 1.1;
+                return fixed4(tint * _Color.a, saturate(alpha));
             }
             ENDCG
         }

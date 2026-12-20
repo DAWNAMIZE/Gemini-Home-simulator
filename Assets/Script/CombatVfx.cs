@@ -259,7 +259,8 @@ public static class CombatVfx
     public static void SpawnLandingImpact(Vector3 feetPoint, float strength = 1f)
     {
         float s = Mathf.Clamp01(strength);
-        float dustScale = Mathf.Lerp(1.0f, 1.6f, s);
+        float dustScale = Mathf.Lerp(1.0f, 2.5f, Mathf.Pow(s, 1.15f));
+        float spread = Mathf.Lerp(1.0f, 1.9f, s);
 
         GameObject root = new GameObject("LandingImpactVfx");
         root.transform.position = feetPoint + Vector3.up * 0.025f;
@@ -284,11 +285,11 @@ public static class CombatVfx
         ParticleSystem.ShapeModule rshape = ring.shape;
         rshape.enabled = true;
         rshape.shapeType = ParticleSystemShapeType.Circle;
-        rshape.radius = 0.32f;
+        rshape.radius = 0.32f * spread;
         rshape.radiusThickness = 0.65f;
         rshape.rotation = new Vector3(90f, 0f, 0f);
         rshape.arc = 360f;
-        Burst(ring, Mathf.RoundToInt(Mathf.Lerp(16f, 28f, s)));
+        Burst(ring, Mathf.RoundToInt(Mathf.Lerp(16f, 34f, s)));
         GrowSize(ring, 0.7f, 2.1f);
         FadeColorInOut(ring, 0.9f, 1f, 0f);
         Activate(ring);
@@ -309,9 +310,9 @@ public static class CombatVfx
         pshape.enabled = true;
         pshape.shapeType = ParticleSystemShapeType.Cone;
         pshape.angle = 58f;
-        pshape.radius = 0.26f;
+        pshape.radius = 0.26f * spread;
         pshape.rotation = new Vector3(-90f, 0f, 0f);
-        Burst(puff, Mathf.RoundToInt(Mathf.Lerp(8f, 14f, s)));
+        Burst(puff, Mathf.RoundToInt(Mathf.Lerp(8f, 18f, s)));
         GrowSize(puff, 0.75f, 1.9f);
         FadeColorInOut(puff, 0.9f, 1f, 0f);
         Activate(puff);
@@ -323,7 +324,7 @@ public static class CombatVfx
         wm.startLifetime = new ParticleSystem.MinMaxCurve(0.32f, 0.42f);
         wm.startSpeed = 0f;
         wm.startSize = new ParticleSystem.MinMaxCurve(
-            Mathf.Lerp(0.9f, 1.3f, s), Mathf.Lerp(1.1f, 1.55f, s));
+            Mathf.Lerp(0.9f, 2.0f, s) * spread, Mathf.Lerp(1.1f, 2.4f, s) * spread);
         wm.startColor = new ParticleSystem.MinMaxGradient(
             new Color(0.58f, 0.54f, 0.47f, 0.4f),
             new Color(0.48f, 0.44f, 0.38f, 0.32f));

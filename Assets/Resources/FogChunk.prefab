@@ -2429,6 +2429,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Smoke ground
       objectReference: {fileID: 0}
+    - target: {fileID: 5116252995960974229, guid: 253510ecf8d65454aa4d811cffb5a8f8, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 31ed3a1a370941d4bb1c6ab5241a0187, type: 2}
     - target: {fileID: 5189006272929869078, guid: 253510ecf8d65454aa4d811cffb5a8f8, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.9
