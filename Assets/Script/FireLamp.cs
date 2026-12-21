@@ -72,6 +72,10 @@ public class FireLamp : MonoBehaviour
     private static readonly int BeamContactId =
         Shader.PropertyToID("_Contact");
 
+    private const float SafeLampRange = 1f;
+    private const float SafeLampCosInner = 0.7f;
+    private const float SafeLampCosOuter = 0.5f;
+
     // The fog shaders read these globals even before the lamp is created or
     // equipped. Publish finite defaults at startup so a cold app launch can
     // never feed a zero direction / zero-width cone into the shaders, which
@@ -81,9 +85,9 @@ public class FireLamp : MonoBehaviour
     {
         Shader.SetGlobalVector(FogLampPositionId, Vector4.zero);
         Shader.SetGlobalVector(FogLampDirectionId, Vector3.forward);
-        Shader.SetGlobalFloat(FogLampRangeId, 1f);
-        Shader.SetGlobalFloat(FogLampCosInnerId, 0.7f);
-        Shader.SetGlobalFloat(FogLampCosOuterId, 0.5f);
+        Shader.SetGlobalFloat(FogLampRangeId, SafeLampRange);
+        Shader.SetGlobalFloat(FogLampCosInnerId, SafeLampCosInner);
+        Shader.SetGlobalFloat(FogLampCosOuterId, SafeLampCosOuter);
         Shader.SetGlobalFloat(FogLampActiveId, 0f);
         Shader.SetGlobalFloat(FogLampIntensityId, 0f);
         Shader.SetGlobalFloat(FogLampAgitationId, 0f);
@@ -376,6 +380,10 @@ public class FireLamp : MonoBehaviour
         Shader.SetGlobalFloat(FogLampActiveId, 0f);
         Shader.SetGlobalFloat(FogLampIntensityId, 0f);
         Shader.SetGlobalFloat(FogLampAgitationId, 0f);
+        Shader.SetGlobalVector(FogLampDirectionId, Vector3.forward);
+        Shader.SetGlobalFloat(FogLampRangeId, SafeLampRange);
+        Shader.SetGlobalFloat(FogLampCosInnerId, SafeLampCosInner);
+        Shader.SetGlobalFloat(FogLampCosOuterId, SafeLampCosOuter);
     }
 
     private float BeamHalfAngle()

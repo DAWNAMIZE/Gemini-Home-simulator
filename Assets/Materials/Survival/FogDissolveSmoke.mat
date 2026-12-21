@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: FogDissolveSmoke
-  m_Shader: {fileID: 4800000, guid: 7a2cc5c8d361cf54ba5bb500514c7aae, type: 3}
+  m_Shader: {fileID: 4800000, guid: 731ac4388a2bd244a967cee2f6b57cbc, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,20 +29,13 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BurnRadius: 2.4
-    - _BurnStrength: 0
-    - _LampAlphaBoost: 0.3
-    - _LampBoost: 1
-    - _NoiseScale: 0.18
-    - _NoiseSpeed: 0.06
-    - _WispScale: 0.13
-    - _WispSpeed: 0.045
-    - _WispStrength: 0.22
+    - _LampAlphaBoost: 0.12
+    - _LampBoost: 0.6
+    - _MistLift: 0.42
+    - _Opacity: 1
     m_Colors:
-    - _BurnColor: {r: 1, g: 0.38, b: 0.07, a: 1}
-    - _BurnPoint: {r: 0, g: 0, b: 0, a: 0}
-    - _Color: {r: 1.45, g: 1.95, b: 2.15, a: 1.12}
-    - _LampColor: {r: 1, g: 0.78, b: 0.5, a: 1}
-    - _WispColor: {r: 0.6, g: 0.92, b: 1, a: 1}
+    - _Color: {r: 1.35, g: 1.75, b: 1.95, a: 1.05}
+    - _LampScatterColor: {r: 1, g: 0.86, b: 0.62, a: 1}
+    - _MistColor: {r: 0.55, g: 0.88, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

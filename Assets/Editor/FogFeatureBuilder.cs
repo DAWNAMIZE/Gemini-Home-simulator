@@ -201,11 +201,11 @@ public static class FogFeatureBuilder
         ParticleSystem body = CreateFogParticles(visual.transform, "FogBody",
             new Vector3(7f, 2.6f, 7f), new Vector3(0f, 2.0f, 0f),
             7f, 4.5f, 7.5f, 10f, 16f,
-            new Color(0.055f, 0.10f, 0.24f, 0.34f), 90, smoke);
+            new Color(0.72f, 0.90f, 0.96f, 0.42f), 90, smoke);
         ParticleSystem low = CreateFogParticles(visual.transform, "FogLow",
             new Vector3(7.4f, 0.5f, 7.4f), new Vector3(0f, 0.55f, 0f),
             5f, 3.5f, 5.5f, 8f, 13f,
-            new Color(0.07f, 0.13f, 0.30f, 0.26f), 70, smoke);
+            new Color(0.66f, 0.86f, 0.94f, 0.34f), 70, smoke);
 
         chunk.fogParticles = new[] { body, low };
 
@@ -546,13 +546,18 @@ public static class FogFeatureBuilder
     // SURVIVAL SHADER MATERIALS
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Lighter cyan-white mist for the normal, dissolvable fog chunks. It
+    /// shares the zero-safe lamp cone with the dark fog but deliberately has
+    /// no veins and no burn-hole math, keeping the two fog types distinct.
+    /// </summary>
     private static Material CreateDissolveFogMaterial()
     {
-        Shader shader = Shader.Find("Survival/FogParticles");
+        Shader shader = Shader.Find("Survival/PaleFogParticles");
         if (shader == null)
         {
             Debug.LogWarning(
-                "Survival/FogParticles shader not found. Fog keeps the " +
+                "Survival/PaleFogParticles shader not found. Fog keeps the " +
                 "plain smoke material and will not react to the lamp.");
             return AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath);
         }
@@ -572,19 +577,13 @@ public static class FogFeatureBuilder
         Texture smoke = AssetDatabase.LoadAssetAtPath<Texture>(SmokeFreeTexturePath);
         if (smoke != null) material.SetTexture("_MainTex", smoke);
 
-        material.SetColor("_Color", new Color(1.45f, 1.95f, 2.15f, 1.12f));
-        material.SetColor("_WispColor", new Color(0.6f, 0.92f, 1f, 1f));
-        material.SetFloat("_WispStrength", 0.22f);
-        material.SetFloat("_WispScale", 0.13f);
-        material.SetFloat("_WispSpeed", 0.045f);
-        material.SetColor("_LampColor", new Color(1f, 0.78f, 0.5f, 1f));
-        material.SetFloat("_LampBoost", 1f);
-        material.SetFloat("_LampAlphaBoost", 0.3f);
-        material.SetFloat("_NoiseScale", 0.18f);
-        material.SetFloat("_NoiseSpeed", 0.06f);
-        material.SetColor("_BurnColor", new Color(1f, 0.38f, 0.07f, 1f));
-        material.SetFloat("_BurnRadius", 2.4f);
-        material.SetFloat("_BurnStrength", 0f);
+        material.SetColor("_Color", new Color(1.35f, 1.75f, 1.95f, 1.05f));
+        material.SetColor("_MistColor", new Color(0.55f, 0.88f, 1f, 1f));
+        material.SetFloat("_MistLift", 0.42f);
+        material.SetFloat("_Opacity", 1f);
+        material.SetColor("_LampScatterColor", new Color(1f, 0.86f, 0.62f, 1f));
+        material.SetFloat("_LampBoost", 0.6f);
+        material.SetFloat("_LampAlphaBoost", 0.12f);
 
         EditorUtility.SetDirty(material);
         return material;
