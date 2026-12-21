@@ -38,6 +38,9 @@ public class FireLamp : MonoBehaviour
 
     private float baseIntensity;
     private float baseGlowIntensity;
+    private Color baseSpotColor = Color.white;
+    private Color baseGlowColor = Color.white;
+    private static readonly Color ContactLightColor = new Color(1f, 0.84f, 0.58f, 1f);
     private float flickerSeed;
     private Camera aimCamera;
     private Vector3 aimPoint;
@@ -69,6 +72,24 @@ public class FireLamp : MonoBehaviour
     private static readonly int BeamContactId =
         Shader.PropertyToID("_Contact");
 
+    // The fog shaders read these globals even before the lamp is created or
+    // equipped. Publish finite defaults at startup so a cold app launch can
+    // never feed a zero direction / zero-width cone into the shaders, which
+    // mobile GPUs turn into NaN (visible as black fog patches).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void InitializeShaderGlobals()
+    {
+        Shader.SetGlobalVector(FogLampPositionId, Vector4.zero);
+        Shader.SetGlobalVector(FogLampDirectionId, Vector3.forward);
+        Shader.SetGlobalFloat(FogLampRangeId, 1f);
+        Shader.SetGlobalFloat(FogLampCosInnerId, 0.7f);
+        Shader.SetGlobalFloat(FogLampCosOuterId, 0.5f);
+        Shader.SetGlobalFloat(FogLampActiveId, 0f);
+        Shader.SetGlobalFloat(FogLampIntensityId, 0f);
+        Shader.SetGlobalFloat(FogLampAgitationId, 0f);
+        Shader.SetGlobalColor(FogLampColorId, Color.white);
+    }
+
     public bool IsEquipped { get; private set; }
     public bool IsLit { get; private set; }
     public float FuelNormalized => capacity > 0f ? Mathf.Clamp01(fuel / capacity) : 0f;
@@ -82,11 +103,16 @@ public class FireLamp : MonoBehaviour
         if (spotLight != null)
         {
             baseIntensity = spotLight.intensity;
+            baseSpotColor = spotLight.color;
             spotLight.enabled = false;
         }
 
         baseGlowIntensity = glowLight != null ? glowLight.intensity : 1.4f;
-        if (glowLight != null) glowLight.enabled = false;
+        if (glowLight != null)
+        {
+            baseGlowColor = glowLight.color;
+            glowLight.enabled = false;
+        }
 
         if (beamRoot == null)
         {
@@ -108,6 +134,10 @@ public class FireLamp : MonoBehaviour
         // The lamp is parented to the camera hand anchor. Aiming through the
         // camera keeps the light, beam and burn point on the crosshair.
         aimCamera = GetComponentInParent<Camera>();
+
+        // Publish sane, non-zero direction/range defaults right away so the
+        // fog shaders never read uninitialised global values.
+        UpdateShaderGlobals(0f);
     }
 
     void OnDisable()
@@ -148,6 +178,16 @@ public class FireLamp : MonoBehaviour
         {
             fogContact = 0f;
             fogContactTarget = 0f;
+            if (spotLight != null)
+            {
+                spotLight.intensity = baseIntensity;
+                spotLight.color = baseSpotColor;
+            }
+            if (glowLight != null)
+            {
+                glowLight.intensity = baseGlowIntensity;
+                glowLight.color = baseGlowColor;
+            }
             if (beamRenderer != null && beamBlock != null)
             {
                 beamBlock.SetFloat(BeamContactId, 0f);
@@ -228,11 +268,21 @@ public class FireLamp : MonoBehaviour
                 flicker += agitation * contactFlicker * fogContact;
             }
 
-            spotLight.intensity = baseIntensity * flicker;
+            // The emitted light warms and swells a little while it is eating
+            // through fog, then settles back to its resting candle colour.
+            spotLight.intensity = baseIntensity * flicker *
+                (1f + fogContact * fogContact * 0.18f);
+            spotLight.color = Color.Lerp(
+                baseSpotColor, ContactLightColor, fogContact * 0.45f);
         }
 
         if (glowLight != null)
-            glowLight.intensity = baseGlowIntensity * flicker;
+        {
+            glowLight.intensity = baseGlowIntensity * flicker *
+                (1f + fogContact * 0.55f);
+            glowLight.color = Color.Lerp(
+                baseGlowColor, ContactLightColor, fogContact * 0.4f);
+        }
 
         UpdateBeam();
         UpdateShaderGlobals(flicker);
@@ -302,6 +352,11 @@ public class FireLamp : MonoBehaviour
         Vector3 lampDirection = spotLight != null
             ? spotLight.transform.forward
             : aimForward;
+        if (lampDirection.sqrMagnitude < 1e-6f)
+            lampDirection = transform.forward;
+        if (lampDirection.sqrMagnitude < 1e-6f)
+            lampDirection = Vector3.forward;
+        lampDirection.Normalize();
 
         Shader.SetGlobalVector(FogLampPositionId, lampPosition);
         Shader.SetGlobalVector(FogLampDirectionId, lampDirection);

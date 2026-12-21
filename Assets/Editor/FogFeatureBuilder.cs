@@ -4,6 +4,9 @@ using UnityEngine;
 /// <summary>
 /// Builds the survival fog/lamp prefabs once so they are real assets the
 /// designer can drag into a scene. Kept as an editor utility for regeneration.
+/// NOTE: the shipped FogChunk/DarkFogZone prefabs have since been hand-tuned
+/// (Hovl smoke body, violet dark fog). Running BuildAll again replaces those
+/// prefabs with the simpler generated layout, so only do it deliberately.
 /// </summary>
 public static class FogFeatureBuilder
 {
@@ -19,6 +22,8 @@ public static class FogFeatureBuilder
         "Assets/VFX/VFXPACK_FIRE_WALLCOEUR/Material/A_FlameAdd 1.mat";
     private const string SmokeTexturePath =
         "Assets/VFX/VFXPACK_FIRE_WALLCOEUR/Texture/A_Smoke.png";
+    private const string SmokeFreeTexturePath =
+        "Assets/Hovl Studio/Magic effects pack/Textures/SmokeFree1.png";
     private const string BeamMeshPath = "Assets/Meshes/LampBeamCone.asset";
 
     [MenuItem("Tools/Build Survival Fog Prefabs")]
@@ -35,12 +40,13 @@ public static class FogFeatureBuilder
             new Color(0.24f, 0.14f, 0.08f), 0f, 0.18f);
         Material stone = CreateLitMaterial(MaterialFolder + "/BurnFireStone.mat",
             new Color(0.24f, 0.24f, 0.25f), 0.05f, 0.22f);
-        Material fog = CreateFogMaterial();
+        Material fogDissolve = CreateDissolveFogMaterial();
+        Material fogDark = CreateDarkFogMaterial();
         Material beam = CreateBeamMaterial();
 
         BuildLamp(metal, glow, beam);
-        BuildFogChunk(fog);
-        BuildFogZone(fog);
+        BuildFogChunk(fogDissolve);
+        BuildFogZone(fogDark);
         BuildBurnFire(wood, stone);
 
         AssetDatabase.SaveAssets();
@@ -540,7 +546,7 @@ public static class FogFeatureBuilder
     // SURVIVAL SHADER MATERIALS
     // ------------------------------------------------------------------
 
-    private static Material CreateFogMaterial()
+    private static Material CreateDissolveFogMaterial()
     {
         Shader shader = Shader.Find("Survival/FogParticles");
         if (shader == null)
@@ -551,7 +557,56 @@ public static class FogFeatureBuilder
             return AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath);
         }
 
-        string path = MaterialFolder + "/FogSmoke.mat";
+        string path = MaterialFolder + "/FogDissolveSmoke.mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(shader);
+            AssetDatabase.CreateAsset(material, path);
+        }
+        else
+        {
+            material.shader = shader;
+        }
+
+        Texture smoke = AssetDatabase.LoadAssetAtPath<Texture>(SmokeFreeTexturePath);
+        if (smoke != null) material.SetTexture("_MainTex", smoke);
+
+        material.SetColor("_Color", new Color(1.45f, 1.95f, 2.15f, 1.12f));
+        material.SetColor("_WispColor", new Color(0.6f, 0.92f, 1f, 1f));
+        material.SetFloat("_WispStrength", 0.22f);
+        material.SetFloat("_WispScale", 0.13f);
+        material.SetFloat("_WispSpeed", 0.045f);
+        material.SetColor("_LampColor", new Color(1f, 0.78f, 0.5f, 1f));
+        material.SetFloat("_LampBoost", 1f);
+        material.SetFloat("_LampAlphaBoost", 0.3f);
+        material.SetFloat("_NoiseScale", 0.18f);
+        material.SetFloat("_NoiseSpeed", 0.06f);
+        material.SetColor("_BurnColor", new Color(1f, 0.38f, 0.07f, 1f));
+        material.SetFloat("_BurnRadius", 2.4f);
+        material.SetFloat("_BurnStrength", 0f);
+
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    /// <summary>
+    /// Heavy, inky violet fog for the permanent dark zones. It shares the
+    /// smoke vocabulary of the dissolvable chunks but never opens a burn hole,
+    /// so the player can tell the two apart at a glance.
+    /// </summary>
+    private static Material CreateDarkFogMaterial()
+    {
+        Shader shader = Shader.Find("Survival/DarkFogParticles");
+        if (shader == null)
+        {
+            Debug.LogWarning(
+                "Survival/DarkFogParticles shader not found. Dark fog keeps " +
+                "the plain smoke material.");
+            return AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath);
+        }
+
+        string path = MaterialFolder + "/DarkFogSmoke.mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material == null)
         {
@@ -566,15 +621,18 @@ public static class FogFeatureBuilder
         Texture smoke = AssetDatabase.LoadAssetAtPath<Texture>(SmokeTexturePath);
         if (smoke != null) material.SetTexture("_MainTex", smoke);
 
-        material.SetColor("_Color", Color.white);
-        material.SetColor("_LampColor", Color.white);
-        material.SetFloat("_LampBoost", 0.6f);
-        material.SetFloat("_LampAlphaBoost", 0.18f);
-        material.SetFloat("_NoiseScale", 0.18f);
-        material.SetFloat("_NoiseSpeed", 0.05f);
-        material.SetColor("_BurnColor", new Color(1f, 0.38f, 0.07f, 1f));
-        material.SetFloat("_BurnRadius", 2.4f);
-        material.SetFloat("_BurnStrength", 0f);
+        material.SetColor("_Color", new Color(0.9f, 0.62f, 1.15f, 1.2f));
+        material.SetColor("_MistColor", new Color(0.34f, 0.2f, 0.62f, 1f));
+        material.SetFloat("_MistLift", 0.5f);
+        material.SetFloat("_Opacity", 1.25f);
+        material.SetColor("_VeinColor", new Color(0.42f, 0.22f, 0.78f, 1f));
+        material.SetFloat("_VeinStrength", 0.42f);
+        material.SetFloat("_VeinScale", 0.15f);
+        material.SetFloat("_VeinSpeed", 0.03f);
+        material.SetFloat("_VeinThreshold", 0.45f);
+        material.SetColor("_LampScatterColor", new Color(0.65f, 0.42f, 0.95f, 1f));
+        material.SetFloat("_LampBoost", 0.4f);
+        material.SetFloat("_LampAlphaBoost", 0.1f);
 
         EditorUtility.SetDirty(material);
         return material;

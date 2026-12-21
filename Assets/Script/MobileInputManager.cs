@@ -48,6 +48,8 @@ public class MobileInputManager : MonoBehaviour
     private static readonly Color JumpAccent = new Color(0.55f, 0.87f, 1f, 0.95f);
     private static readonly Color DashAccent = new Color(1f, 0.72f, 0.36f, 0.95f);
     private const float ActionButtonGap = 14f;
+    // Bottom-right thumb row, kept clear of the order ticket above it.
+    private const float ActionRowY = -258f;
 
     void Start()
     {
@@ -98,7 +100,34 @@ public class MobileInputManager : MonoBehaviour
             dashButton.onClick.AddListener(OnDashClicked);
         }
 
+        LayoutActionButtons();
         UpdateDashButtonState();
+    }
+
+    /// <summary>
+    /// The saved JumpButton sits at the vertical middle of the right edge,
+    /// where the customer order ticket (ServeCanvas, order 950) draws on top
+    /// of it. Move the row down into the free bottom-right thumb zone and
+    /// tuck Dash beside it.
+    /// </summary>
+    private void LayoutActionButtons()
+    {
+        if (jumpButton == null) return;
+        RectTransform jumpRect = jumpButton.transform as RectTransform;
+        if (jumpRect == null) return;
+
+        Vector2 target = new Vector2(jumpRect.anchoredPosition.x, ActionRowY);
+        jumpRect.anchoredPosition = target;
+
+        if (dashButton != null)
+        {
+            RectTransform dashRect = dashButton.transform as RectTransform;
+            if (dashRect != null)
+            {
+                dashRect.anchoredPosition = target -
+                    new Vector2(Mathf.Max(0f, jumpRect.sizeDelta.x) + ActionButtonGap, 0f);
+            }
+        }
     }
 
     private Button CreateDashButton(Button template)

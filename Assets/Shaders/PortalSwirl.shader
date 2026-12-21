@@ -107,7 +107,9 @@ Shader "Custom/PortalSwirl"
             {
                 float2 centered = input.uv - 0.5;
                 float radius = length(centered) * 2.0;
-                float angle = atan2(centered.y, centered.x);
+                float angle = radius > 1e-4
+                    ? atan2(centered.y, centered.x)
+                    : 0.0;
 
                 float time = _Time.y * _Speed;
                 float spiral = angle + radius * _Twist * 6.2831853 + time * 2.0;

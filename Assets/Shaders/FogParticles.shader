@@ -131,12 +131,21 @@ Shader "Survival/FogParticles"
                 alpha = saturate(alpha * (0.94 + wisp * 0.16));
 
                 // ---- Lamp cone ------------------------------------------------
+                // FireLamp globals are zero until the lamp is first lit. Keep
+                // every operation finite: normalize(0) and a zero-width
+                // smoothstep both produce NaN on mobile GPUs, which shows up
+                // as black fog billboards on device.
                 float3 toLamp = _FogLampPosition.xyz - i.worldPos;
                 float lampDistance = length(toLamp);
                 float3 fromLamp = -toLamp / max(lampDistance, 0.0001);
-                float coneDot = dot(fromLamp, normalize(_FogLampDirection.xyz));
+                float3 lampDir = _FogLampDirection.xyz;
+                float3 safeLampDir = lampDir * rsqrt(max(dot(lampDir, lampDir), 1e-6));
+                float coneDot = dot(fromLamp, safeLampDir);
+                float lampCosInner = _FogLampCosInner;
+                float lampCosOuter = min(_FogLampCosOuter, lampCosInner - 0.0005);
+                float lampOn = saturate(_FogLampActive) * max(_FogLampIntensity, 0.0);
 
-                float cone = smoothstep(_FogLampCosOuter, _FogLampCosInner, coneDot);
+                float cone = smoothstep(lampCosOuter, lampCosInner, coneDot);
                 float attenuation = saturate(1.0 - lampDistance / max(_FogLampRange, 0.01));
                 attenuation *= attenuation;
                 float nearFade = smoothstep(0.2, 1.1, lampDistance);
@@ -159,8 +168,7 @@ Shader "Survival/FogParticles"
                     sin(_Time.y * 23.0 + lampDistance * 6.0 +
                         noiseSample * 9.0);
 
-                float lit = cone * attenuation * nearFade *
-                            _FogLampActive * _FogLampIntensity;
+                float lit = cone * attenuation * nearFade * lampOn;
                 float lamp = lit * beamNoise * boil;
 
                 color += _LampColor.rgb * _FogLampColor.rgb * lamp * _LampBoost;
@@ -177,26 +185,38 @@ Shader "Survival/FogParticles"
 
                 // ---- Burn impact ----------------------------------------------
                 float burnRadius = max(_BurnRadius, 0.01);
-                float burnDistance = distance(i.worldPos, _BurnPoint.xyz);
+                // Project the contact point onto this fragment's view ray so
+                // the whole sightline through the fog clears like a real hole,
+                // not only the billboards sitting right at the contact point.
+                float3 viewVec = i.worldPos - _WorldSpaceCameraPos;
+                float3 viewDir = viewVec * rsqrt(max(dot(viewVec, viewVec), 1e-6));
+                float3 toBurn = _BurnPoint.xyz - _WorldSpaceCameraPos;
+                float along = dot(toBurn, viewDir);
+                float3 closest = _WorldSpaceCameraPos + viewDir * max(along, 0.0);
+                float3 burnOffset = closest - _BurnPoint.xyz;
+                float burnDistance = length(burnOffset);
                 float burnT = saturate(burnDistance / burnRadius);
 
                 // Break up the circular hole edge with drifting noise so it
                 // reads as boiling / dissolving fog instead of a clean decal.
-                float2 edgeUV = i.worldPos.xz * 0.31 +
-                    float2(i.worldPos.y * 0.17, _Time.y * 0.12);
+                float2 edgeUV = closest.xz * 0.31 +
+                    float2(closest.y * 0.17, _Time.y * 0.12);
                 float edgeNoise = tex2D(_MainTex, edgeUV).a;
-                float angle = atan2(i.worldPos.z - _BurnPoint.z,
-                                    i.worldPos.x - _BurnPoint.x);
-                float ragged = (edgeNoise - 0.45) * 0.24 +
-                    sin(angle * 4.0 + _Time.y * 5.0) * 0.045;
+                // atan2(0, 0) is undefined and can turn a patch of the burn
+                // core into NaN on mobile GPUs, so keep the center finite.
+                float angle = burnDistance > 1e-4
+                    ? atan2(burnOffset.y, burnOffset.x + burnOffset.z * 0.001)
+                    : 0.0;
+                float ragged = (edgeNoise - 0.45) * 0.26 +
+                    sin(angle * 4.0 + _Time.y * 5.0) * 0.05;
                 float bt = saturate(burnT + ragged * _BurnStrength);
 
                 // Clear the fog at the focus point and leave a hot, flickering
                 // rim of embers around the hole.
-                float coreHole = 1.0 - smoothstep(0.02, 0.40, bt);
-                float hotRim = smoothstep(0.10, 0.34, bt) *
-                               (1.0 - smoothstep(0.46, 0.80, bt));
-                float outerScorch = smoothstep(0.42, 0.66, bt) *
+                float coreHole = 1.0 - smoothstep(0.06, 0.44, bt);
+                float hotRim = smoothstep(0.16, 0.40, bt) *
+                               (1.0 - smoothstep(0.46, 0.78, bt));
+                float outerScorch = smoothstep(0.42, 0.64, bt) *
                                     (1.0 - smoothstep(0.74, 1.0, bt));
                 float flicker = 0.72 + 0.28 *
                     sin(_Time.y * 28.0 + burnDistance * 24.0);
@@ -205,13 +225,13 @@ Shader "Survival/FogParticles"
 
                 float burnAmt = _BurnStrength * flicker;
                 fixed3 emberCol = lerp(_BurnColor.rgb,
-                    fixed3(1.0, 0.93, 0.68), saturate(hotRim * 1.35));
-                color += emberCol * hotRim * 3.4 * burnAmt;
+                    fixed3(1.0, 0.62, 0.22), saturate(hotRim * 0.6));
+                color += emberCol * hotRim * 1.9 * burnAmt;
                 color += _BurnColor.rgb *
-                         (coreHole * 1.1 + outerScorch * 0.55) * burnAmt;
-                alpha = saturate(alpha - coreHole * 0.92 * _BurnStrength);
-                alpha = saturate(alpha + hotRim * 0.34 * _BurnStrength +
-                                 outerScorch * 0.09 * _BurnStrength);
+                         (coreHole * 0.55 + outerScorch * 0.65) * burnAmt;
+                alpha = saturate(alpha - coreHole * 0.96 * _BurnStrength);
+                alpha = saturate(alpha + hotRim * 0.36 * _BurnStrength +
+                                 outerScorch * 0.14 * _BurnStrength);
 
                 return fixed4(color, alpha);
             }

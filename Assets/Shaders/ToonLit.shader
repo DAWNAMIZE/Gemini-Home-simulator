@@ -117,7 +117,7 @@ Shader "Survival/ToonLit"
 
                 output.positionCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
-                output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
+                output.normalWS = SafeNormalize(normalInputs.normalWS);
                 output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
                 output.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
                 return output;
@@ -135,8 +135,8 @@ Shader "Survival/ToonLit"
 
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 albedo = baseSample.rgb * _BaseColor.rgb;
-                half3 normalWS = normalize(input.normalWS);
-                half3 viewDirWS = normalize(GetWorldSpaceViewDir(input.positionWS));
+                half3 normalWS = SafeNormalize(input.normalWS);
+                half3 viewDirWS = SafeNormalize((half3)GetWorldSpaceViewDir(input.positionWS));
 
                 // Main realtime light. No lightmaps or baked GI are required:
                 // the stepped ramp works in fully procedural / unbaked rooms.
@@ -165,9 +165,9 @@ Shader "Survival/ToonLit"
                 // keep their distance falloff but use the same hard band.
             #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();
-                InputData lightData = (InputData)0;
-                lightData.positionWS = input.positionWS;
-                lightData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
 
                 #if USE_CLUSTER_LIGHT_LOOP
                 [loop] for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)

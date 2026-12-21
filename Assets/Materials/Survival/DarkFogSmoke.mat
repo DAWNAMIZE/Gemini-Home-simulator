@@ -29,18 +29,18 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _LampAlphaBoost: 0.1
-    - _LampBoost: 0.4
-    - _MistLift: 0.5
+    - _LampAlphaBoost: 0.08
+    - _LampBoost: 0.35
+    - _MistLift: 0.38
     - _Opacity: 1.25
     - _VeinScale: 0.15
     - _VeinSpeed: 0.03
-    - _VeinStrength: 0.42
+    - _VeinStrength: 0.34
     - _VeinThreshold: 0.45
     m_Colors:
-    - _Color: {r: 0.9, g: 0.62, b: 1.15, a: 1.2}
+    - _Color: {r: 0.22, g: 0.11, b: 0.55, a: 1.35}
     - _LampScatterColor: {r: 0.65, g: 0.42, b: 0.95, a: 1}
-    - _MistColor: {r: 0.34, g: 0.2, b: 0.62, a: 1}
-    - _VeinColor: {r: 0.42, g: 0.22, b: 0.78, a: 1}
+    - _MistColor: {r: 0.2, g: 0.09, b: 0.36, a: 1}
+    - _VeinColor: {r: 0.55, g: 0.25, b: 0.78, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

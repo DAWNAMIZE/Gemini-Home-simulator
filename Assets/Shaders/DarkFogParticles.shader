@@ -144,16 +144,24 @@ Shader "Survival/DarkFogParticles"
                 // Lamp light scatters through the dark fog as a cool violet
                 // glow: readable, but it never boils or burns like the pale
                 // dissolvable chunks.
+                // FireLamp globals are zero until the lamp is first lit. Keep
+                // every operation finite: normalize(0) and a zero-width
+                // smoothstep both produce NaN on mobile GPUs, which shows up
+                // as black fog billboards on device.
                 float3 toLamp = _FogLampPosition.xyz - i.worldPos;
                 float lampDistance = length(toLamp);
                 float3 fromLamp = -toLamp / max(lampDistance, 0.0001);
-                float coneDot = dot(fromLamp, normalize(_FogLampDirection.xyz));
-                float cone = smoothstep(_FogLampCosOuter, _FogLampCosInner, coneDot);
+                float3 lampDir = _FogLampDirection.xyz;
+                float3 safeLampDir = lampDir * rsqrt(max(dot(lampDir, lampDir), 1e-6));
+                float coneDot = dot(fromLamp, safeLampDir);
+                float lampCosInner = _FogLampCosInner;
+                float lampCosOuter = min(_FogLampCosOuter, lampCosInner - 0.0005);
+                float lampOn = saturate(_FogLampActive) * max(_FogLampIntensity, 0.0);
+                float cone = smoothstep(lampCosOuter, lampCosInner, coneDot);
                 float attenuation = saturate(1.0 - lampDistance / max(_FogLampRange, 0.01));
                 attenuation *= attenuation;
                 float nearFade = smoothstep(0.2, 1.1, lampDistance);
-                float lamp = cone * attenuation * nearFade *
-                    _FogLampActive * _FogLampIntensity;
+                float lamp = cone * attenuation * nearFade * lampOn;
 
                 color += _LampScatterColor.rgb * _FogLampColor.rgb * lamp *
                     _LampBoost * (0.4 + density);

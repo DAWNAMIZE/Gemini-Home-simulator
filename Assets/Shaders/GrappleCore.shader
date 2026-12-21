@@ -64,8 +64,8 @@ Shader "Custom/GrappleCore"
 
             half4 frag(Varyings input) : SV_Target
             {
-                float3 normal = normalize(input.normalWS);
-                float3 viewDir = normalize(input.viewDirWS);
+                float3 normal = SafeNormalize(input.normalWS);
+                float3 viewDir = SafeNormalize(input.viewDirWS);
                 float rim = pow(saturate(1.0 - abs(dot(normal, viewDir))), _RimPower);
                 float3 color = _GlowColor.rgb * _Intensity * (0.85 + rim * _RimBoost);
                 return half4(color, 1.0);

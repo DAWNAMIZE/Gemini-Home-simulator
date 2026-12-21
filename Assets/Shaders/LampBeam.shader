@@ -71,8 +71,10 @@ Shader "Survival/LampBeam"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - i.worldPos);
-                float3 normal = normalize(i.worldNormal);
+                float3 toCam = _WorldSpaceCameraPos.xyz - i.worldPos;
+                float3 viewDir = toCam / max(length(toCam), 1e-4);
+                float3 normalRaw = i.worldNormal;
+                float3 normal = normalRaw / max(length(normalRaw), 1e-4);
 
                 // Soften the silhouette of the cone and keep the inside bright.
                 float facing = saturate(abs(dot(normal, viewDir)));

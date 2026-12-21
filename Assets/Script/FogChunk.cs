@@ -38,6 +38,7 @@ public class FogChunk : MonoBehaviour
     private Vector3 lastBurnPoint;
     private Vector3 appliedBurnPoint;
     private float appliedBurnStrength = -1f;
+    private float burnEffectBaseScale = 1f;
     private float maxDensity;
     private float lastBurnTime = -100f;
     private float nextWarningTime;
@@ -55,7 +56,42 @@ public class FogChunk : MonoBehaviour
         maxDensity = Mathf.Max(0.01f, density);
         if (solid != null) cachedBounds = solid.bounds;
         lastBurnPoint = transform.position;
+        ResolveBurnEffect();
         CacheFogRenderers();
+    }
+
+    /// <summary>
+    /// Makes sure the burn sparks belong to this chunk. Some scene overrides
+    /// point the field at a stripped object from another prefab instance,
+    /// which would otherwise flicker or move the wrong effect; those fall
+    /// back to the authored BurnSparks child.
+    /// </summary>
+    private void ResolveBurnEffect()
+    {
+        if (burnEffect != null && !burnEffect.transform.IsChildOf(transform))
+            burnEffect = null;
+
+        if (burnEffect == null)
+        {
+            Transform found = null;
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                if (child != null && child.name == "BurnSparks")
+                {
+                    found = child;
+                    break;
+                }
+            }
+            if (found != null) burnEffect = found.gameObject;
+        }
+
+        if (burnEffect != null)
+        {
+            Vector3 authored = burnEffect.transform.localScale;
+            burnEffectBaseScale = Mathf.Abs(authored.x) > 0.0001f
+                ? Mathf.Abs(authored.x)
+                : 1f;
+        }
     }
 
     private void CacheFogRenderers()
@@ -102,7 +138,26 @@ public class FogChunk : MonoBehaviour
 
         if (burnEffect != null)
         {
-            if (burning) burnEffect.transform.position = lastBurnPoint;
+            if (burning)
+            {
+                burnEffect.transform.position = lastBurnPoint;
+
+                // Keep the sparks at a steady world size even while the
+                // visual root is shrinking with density. The effect grows
+                // with impactRadius and pulses while the beam is latched on.
+                float desiredWorld = burnEffectBaseScale *
+                    Mathf.Max(0.25f, impactRadius / 2.4f) *
+                    (0.94f + 0.10f * Mathf.Sin(Time.time * 19f));
+                Transform effectParent = burnEffect.transform.parent;
+                float parentScale = 1f;
+                if (effectParent != null)
+                {
+                    Vector3 lossy = effectParent.lossyScale;
+                    parentScale = Mathf.Max(0.0001f, Mathf.Abs(lossy.x));
+                }
+                burnEffect.transform.localScale =
+                    Vector3.one * (desiredWorld / parentScale);
+            }
             if (burnEffect.activeSelf != burning)
                 burnEffect.SetActive(burning);
         }
