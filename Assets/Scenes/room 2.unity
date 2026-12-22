@@ -47316,18 +47316,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 531375432771856503, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
-      propertyPath: InitialModule.startColor.maxColor.b
-      value: 0.8490566
-      objectReference: {fileID: 0}
-    - target: {fileID: 531375432771856503, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
-      propertyPath: InitialModule.startColor.maxColor.g
-      value: 0.48460305
-      objectReference: {fileID: 0}
-    - target: {fileID: 531375432771856503, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
-      propertyPath: InitialModule.startColor.maxColor.r
-      value: 0.60466135
-      objectReference: {fileID: 0}
     - target: {fileID: 2183645538398583979, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
       propertyPath: m_Name
       value: FogChunk (3)
@@ -47373,9 +47361,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects:
-    - {fileID: 8302989927598920857, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
-    - {fileID: 6194811551604772531, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
+    m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 614bb72eb8e6ead449cc222cdf129f11, type: 3}
