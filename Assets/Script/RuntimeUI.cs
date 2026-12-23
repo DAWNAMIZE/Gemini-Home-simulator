@@ -25,6 +25,17 @@ public static class RuntimeUI
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
+        RectTransform root = canvasGo.GetComponent<RectTransform>();
+        root.anchorMin = Vector2.zero;
+        root.anchorMax = Vector2.one;
+        root.pivot = new Vector2(0.5f, 0.5f);
+        root.anchoredPosition = Vector2.zero;
+        root.sizeDelta = Vector2.zero;
+        root.offsetMin = Vector2.zero;
+        root.offsetMax = Vector2.zero;
+        root.localPosition = Vector3.zero;
+        root.localScale = Vector3.one;
+
         EnsureEventSystem();
         return canvas;
     }

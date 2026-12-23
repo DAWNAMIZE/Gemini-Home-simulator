@@ -222,8 +222,9 @@ public class PauseMenuUI : MonoBehaviour
             new Color(0.05f, 0.07f, 0.10f, 0.90f), PauseGame);
         pauseButton = button.gameObject;
 
+        // Invisible full-screen raycast blocker; the card itself stays visible.
         Image dim = RuntimeUI.CreateImage(canvas.transform, "PausePanel",
-            new Color(0.008f, 0.012f, 0.018f, 0.86f));
+            new Color(0.008f, 0.012f, 0.018f, 0f));
         pausePanel = dim.gameObject;
         Stretch(dim.rectTransform);
         dim.raycastTarget = true;

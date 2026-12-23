@@ -203,8 +203,8 @@ public class PowerWheelUI : MonoBehaviour
         canvasGroup.blocksRaycasts = true;
         canvasGroup.alpha = 1f;
 
-        // Dim backdrop; tapping it closes the wheel without disarming.
-        Image backdrop = RuntimeUI.CreateImage(content, "Backdrop", new Color(0.012f, 0.018f, 0.035f, 0.78f));
+        // Invisible dim backdrop; tapping it still closes the wheel without disarming.
+        Image backdrop = RuntimeUI.CreateImage(content, "Backdrop", new Color(0.012f, 0.018f, 0.035f, 0f));
         Stretch(backdrop.rectTransform);
         backdrop.raycastTarget = true;
         Button backButton = backdrop.gameObject.AddComponent<Button>();

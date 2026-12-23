@@ -109,8 +109,11 @@ public class IronPressUI : MonoBehaviour
         canvas = RuntimeUI.CreateOverlayCanvas("IronPressCanvas", 970);
         canvas.transform.SetParent(transform, false);
 
+        // Keep the backdrop invisible so it never shows as a black panel,
+        // while still blocking raycasts behind the panel.
         Image backdrop = RuntimeUI.CreateImage(canvas.transform, "Backdrop",
-            new Color(0f, 0f, 0f, 0.68f));
+            new Color(0f, 0f, 0f, 0f));
+        backdrop.raycastTarget = true;
         Stretch(backdrop.rectTransform);
 
         Image panelImage = RuntimeUI.CreateImage(backdrop.transform,

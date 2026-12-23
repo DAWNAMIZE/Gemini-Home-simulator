@@ -171,8 +171,10 @@ public class GameManager : MonoBehaviour
         gameOverGroup.interactable = true;
         gameOverGroup.blocksRaycasts = true;
 
+        // Invisible full-screen raycast blocker; game-over text and buttons stay visible.
         Image background = RuntimeUI.CreateImage(canvas.transform, "Background",
-            new Color(0.016f, 0.012f, 0.012f, 0.97f));
+            new Color(0.016f, 0.012f, 0.012f, 0f));
+        background.raycastTarget = true;
         Stretch(background.rectTransform);
 
         Image topBar = RuntimeUI.CreateImage(canvas.transform, "TopAccent",
