@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 966d39e030ba2e947aa3c038a7dd80b0, type: 3}
+  m_Name: RawUiLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::RawUiLibrary
+  panel: {fileID: -7798020189410709991, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  panelOutline: {fileID: 5380094571178239372, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  panelSmall: {fileID: 6846261518317012426, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  button: {fileID: 6846261518317012426, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  buttonOutline: {fileID: 1136233844670556386, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  pill: {fileID: -785702172915978432, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  pillOutline: {fileID: -2893194103789019505, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  bar: {fileID: 6846261518317012426, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  barOutline: {fileID: 6068500484002374038, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  barLine: {fileID: -3731482931290485579, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  circle: {fileID: -4420163832928440073, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  circleSmall: {fileID: -9097905666804771228, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  disc: {fileID: 477116070043681535, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  ring: {fileID: 5448790703277242114, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  ringThick: {fileID: -8227009280520565104, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  ringLarge: {fileID: 8616281581025259883, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  star: {fileID: 6660555853077728673, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  arrowUp: {fileID: 5598705432058067679, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowDown: {fileID: -9127973261812030883, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowLeft: {fileID: 3669653805628131005, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowRight: {fileID: -6868373104026145157, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowUpRight: {fileID: -7876499332651147405, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowDownRight: {fileID: -5150434775603737726, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowUpLeft: {fileID: 574330438596700273, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arrowDownLeft: {fileID: -4597561930703472189, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  cross: {fileID: 4197339182320419380, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  check: {fileID: -8387204275070072298, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  gamepadPlus: {fileID: -6718923166323012651, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  gamepad: {fileID: -7603328808164153571, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  home: {fileID: -8685332795733812696, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  triangleUp: {fileID: -8226290897956775493, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  triangleDown: {fileID: 3237638107215955504, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  skipNext: {fileID: -2818801704953546209, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  skipPrev: {fileID: -3926105338243222873, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  podium: {fileID: 7772024076320735897, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num1Circle: {fileID: -477634762700305243, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num2Circle: {fileID: 3312700607114730574, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num3Circle: {fileID: 6904182089397895053, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  letterACircle: {fileID: -7338520325753800112, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  logoutLeft: {fileID: 1477989323352267699, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  logoutRight: {fileID: -1441903237736384119, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  micOld: {fileID: 4590885289589329255, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  mic: {fileID: 6327785341615393587, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  camera: {fileID: -7546244995605059252, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  filmstrip: {fileID: 8830767490295206687, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  bagSmall: {fileID: -7304934084307770412, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  bag: {fileID: 5386886006037257603, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  gear: {fileID: -3074540673104715481, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  squareShadow: {fileID: 7092660839138753449, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  barH: {fileID: -7804572957527589572, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  panelIcon: {fileID: 4922106003428459123, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  share: {fileID: 6914814534185268050, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  glow: {fileID: -4485810721447079718, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  question: {fileID: 3239766384725878972, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  starIcon: {fileID: -864756941610753387, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num1: {fileID: 969571714670206840, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num2: {fileID: 3312700607114730574, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  num3: {fileID: 6904182089397895053, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  square: {fileID: 1225105647292226500, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  panelWide: {fileID: 4516167140695730137, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  playPrev: {fileID: -7809760752067828751, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  playLeft: {fileID: 2087221947707766166, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  playRight: {fileID: -8844253663612095063, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  letterBCircle: {fileID: -2954889988741331505, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  letterCCircle: {fileID: 4188893602990502142, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
+  arc: {fileID: -2008241439216447455, guid: 8b958061714925845903ac12b8c3ba4f, type: 3}
