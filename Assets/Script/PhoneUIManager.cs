@@ -589,6 +589,7 @@ public class PhoneUIManager : MonoBehaviour
 
         Image background = rootGo.GetComponent<Image>();
         background.color = hudVitalsPanelColor;
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
         background.raycastTarget = false;
 
         RectTransform root = rootGo.GetComponent<RectTransform>();
@@ -640,11 +641,11 @@ public class PhoneUIManager : MonoBehaviour
             HudPadding + HudLabelWidth + HudGap, -barY);
         barRect.sizeDelta = new Vector2(HudBarWidth, HudBarHeight);
 
-        Image track = RuntimeUI.CreateImage(barGo.transform, "Background", vitalsTrackColor);
+        Image track = RuntimeUI.CreateImage(barGo.transform, "Background", vitalsTrackColor, RawUiLibrary.Pill);
         Stretch(track.rectTransform);
         track.raycastTarget = false;
 
-        Image fill = RuntimeUI.CreateImage(barGo.transform, "Fill", color);
+        Image fill = RuntimeUI.CreateImage(barGo.transform, "Fill", color, RawUiLibrary.Pill);
         Stretch(fill.rectTransform);
         fill.raycastTarget = false;
 
@@ -1032,7 +1033,7 @@ public class PhoneUIManager : MonoBehaviour
         string labelText, Vector2 size, Vector2 position, Vector2 anchor, Vector2 pivot,
         Color color, UnityEngine.Events.UnityAction onClick)
     {
-        Image image = RuntimeUI.CreateImage(parent, name, color);
+        Image image = RuntimeUI.CreateImage(parent, name, color, RawUiLibrary.Pill);
         RectTransform rect = image.rectTransform;
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;

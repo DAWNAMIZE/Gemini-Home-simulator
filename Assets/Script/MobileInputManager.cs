@@ -177,8 +177,7 @@ public class MobileInputManager : MonoBehaviour
 
         Image background = button.GetComponent<Image>();
         if (background == null) background = button.gameObject.AddComponent<Image>();
-        background.sprite = MobileHudArt.Circle;
-        background.type = Image.Type.Simple;
+        RuntimeUI.ApplyRawSprite(background, MobileHudArt.Circle);
         background.preserveAspect = true;
         background.raycastTarget = true;
         // Base is slightly dimmed so ColorTint's white/highlight can brighten
@@ -266,7 +265,7 @@ public class MobileInputManager : MonoBehaviour
         child.layer = parent.gameObject.layer;
         child.transform.SetParent(parent, false);
         Image image = child.GetComponent<Image>();
-        image.sprite = sprite;
+        RuntimeUI.ApplyRawSprite(image, sprite);
         image.color = color;
         image.raycastTarget = false;
         return image;

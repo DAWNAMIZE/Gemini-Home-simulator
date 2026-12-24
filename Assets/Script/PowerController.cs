@@ -171,8 +171,7 @@ public class PowerController : MonoBehaviour
 
         // Accent ring drawn around the Round button while a power is armed.
         Image ring = RuntimeUI.CreateImage(buttonTransform, "PowerAccentRing", new Color(1f, 1f, 1f, 0f));
-        ring.sprite = PowerSprites.Ring;
-        ring.type = Image.Type.Simple;
+        RuntimeUI.ApplyRawSprite(ring, PowerSprites.Ring);
         ring.raycastTarget = false;
         RectTransform ringRect = ring.rectTransform;
         ringRect.anchorMin = Vector2.zero;
@@ -183,7 +182,7 @@ public class PowerController : MonoBehaviour
         strikeRing = ring;
 
         // Thin cooldown bar along the bottom of the button.
-        Image fill = RuntimeUI.CreateImage(buttonTransform, "PowerCooldownFill", Color.white);
+        Image fill = RuntimeUI.CreateImage(buttonTransform, "PowerCooldownFill", Color.white, RawUiLibrary.Pill);
         fill.type = Image.Type.Filled;
         fill.fillMethod = Image.FillMethod.Horizontal;
         fill.fillOrigin = (int)Image.OriginHorizontal.Left;

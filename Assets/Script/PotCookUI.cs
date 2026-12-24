@@ -202,7 +202,7 @@ public class PotCookUI : MonoBehaviour
 
         // Warm copper top strip so the screen reads as "the pot".
         Image topStrip = RuntimeUI.CreateImage(panel.transform, "TopStrip",
-            new Color(0.78f, 0.43f, 0.16f, 1f));
+        new Color(0.78f, 0.43f, 0.16f, 1f), RawUiLibrary.Pill);
         RectTransform stripRt = topStrip.rectTransform;
         stripRt.anchorMin = new Vector2(0f, 1f);
         stripRt.anchorMax = new Vector2(1f, 1f);
@@ -357,6 +357,7 @@ public class PotCookUI : MonoBehaviour
 
         Image frame = root.GetComponent<Image>();
         frame.color = FrameIdle;
+        RuntimeUI.ApplyRawSprite(frame, RawUiLibrary.Panel);
 
         Button button = root.GetComponent<Button>();
         button.targetGraphic = frame;
@@ -372,7 +373,7 @@ public class PotCookUI : MonoBehaviour
         bodyRt.offsetMax = new Vector2(-4f, -4f);
         body.raycastTarget = false;
 
-        Image swatch = RuntimeUI.CreateImage(body.transform, "Swatch", color);
+        Image swatch = RuntimeUI.CreateImage(body.transform, "Swatch", color, RawUiLibrary.Circle);
         RectTransform swatchRt = swatch.rectTransform;
         swatchRt.anchorMin = new Vector2(0f, 1f);
         swatchRt.anchorMax = new Vector2(0f, 1f);

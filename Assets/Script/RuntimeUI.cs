@@ -58,12 +58,32 @@ public static class RuntimeUI
 
     public static Image CreateImage(Transform parent, string name, Color color)
     {
+        return CreateImage(parent, name, color, RawUiLibrary.Panel);
+    }
+
+    public static Image CreateImage(Transform parent, string name, Color color, Sprite sprite)
+    {
         GameObject go = new GameObject(name,
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         go.transform.SetParent(parent, false);
         Image image = go.GetComponent<Image>();
         image.color = color;
+        ApplyRawSprite(image, sprite);
         return image;
+    }
+
+    /// <summary>
+    /// Assigns a sprite from the Raw and SpriteSheets library and picks the
+    /// matching Image draw mode (Sliced for bordered shapes, Simple otherwise).
+    /// </summary>
+    public static void ApplyRawSprite(Image image, Sprite sprite)
+    {
+        if (image == null) return;
+        if (sprite == null) sprite = RawUiLibrary.Panel;
+        image.sprite = sprite;
+        image.type = sprite != null && sprite.border.sqrMagnitude > 0f
+            ? Image.Type.Sliced
+            : Image.Type.Simple;
     }
 
     public static Transform FindDeepChild(Transform parent, string childName)
@@ -123,6 +143,7 @@ public static class RuntimeUI
 
         Image image = go.GetComponent<Image>();
         image.color = color;
+        ApplyRawSprite(image, RawUiLibrary.Pill);
 
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;

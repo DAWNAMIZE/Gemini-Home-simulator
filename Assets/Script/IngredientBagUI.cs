@@ -404,7 +404,7 @@ public class IngredientBagUI : MonoBehaviour
             new Color(0.30f, 0.22f, 0.12f, 1f));
 
         Image accent = RuntimeUI.CreateImage(bagButton.transform, "Accent",
-            new Color(0.95f, 0.73f, 0.24f, 0.95f));
+        new Color(0.95f, 0.73f, 0.24f, 0.95f), RawUiLibrary.Pill);
         RectTransform accentRt = accent.rectTransform;
         accentRt.anchorMin = new Vector2(0f, 0f);
         accentRt.anchorMax = new Vector2(1f, 0f);
@@ -462,7 +462,7 @@ public class IngredientBagUI : MonoBehaviour
         }
 
         Image divider = RuntimeUI.CreateImage(panel.transform, "Divider",
-            new Color(0.28f, 0.32f, 0.40f, 0.75f));
+        new Color(0.28f, 0.32f, 0.40f, 0.75f), RawUiLibrary.Pill);
         RectTransform dividerRt = divider.rectTransform;
         dividerRt.anchorMin = new Vector2(0f, 1f);
         dividerRt.anchorMax = new Vector2(1f, 1f);
@@ -491,6 +491,7 @@ public class IngredientBagUI : MonoBehaviour
 
             Image frame = root.GetComponent<Image>();
             frame.color = FrameColor;
+            RuntimeUI.ApplyRawSprite(frame, RawUiLibrary.Panel);
 
             Image inner = RuntimeUI.CreateImage(root.transform, "Inner", SlotColor);
             RectTransform innerRt = inner.rectTransform;
@@ -520,7 +521,7 @@ public class IngredientBagUI : MonoBehaviour
             initialsRt.offsetMax = new Vector2(-4f, -4f);
 
             Image nameStrip = RuntimeUI.CreateImage(inner.transform, "NameStrip",
-                new Color(0f, 0f, 0f, 0.42f));
+            new Color(0f, 0f, 0f, 0.42f), RawUiLibrary.Pill);
             RectTransform nameStripRt = nameStrip.rectTransform;
             nameStripRt.anchorMin = new Vector2(0f, 0f);
             nameStripRt.anchorMax = new Vector2(1f, 0f);

@@ -25,6 +25,8 @@ MonoBehaviour:
   circle: {fileID: -4420163832928440073, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
   circleSmall: {fileID: -9097905666804771228, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
   disc: {fileID: 477116070043681535, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  discLarge: {fileID: 2584867596992225397, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
+  ringMedium: {fileID: 6295359123845734524, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
   ring: {fileID: 5448790703277242114, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
   ringThick: {fileID: -8227009280520565104, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}
   ringLarge: {fileID: 8616281581025259883, guid: 7146f89077ead2542bf1ad7bca470bdc, type: 3}

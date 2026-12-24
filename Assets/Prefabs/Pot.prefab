@@ -490,8 +490,8 @@ MonoBehaviour:
   smokeLocalOffset: {x: 0, y: 0, z: 0}
   smokeEmissionRate: 14
   smokePuffScale: 1
-  smokePrefab: {fileID: 2886950366143268859, guid: 253510ecf8d65454aa4d811cffb5a8f8, type: 3}
-  smokePrefabScale: 0.075
+  smokePrefab: {fileID: 2263400886593003554, guid: 0cd9e54cc4fc33042988600b5948fbdb, type: 3}
+  smokePrefabScale: 0.45
   placedSound: {fileID: 0}
   cookingLoopSound: {fileID: 0}
   foodReadySound: {fileID: 0}

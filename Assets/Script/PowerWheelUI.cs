@@ -128,8 +128,7 @@ public class PowerWheelUI : MonoBehaviour
         rt.sizeDelta = new Vector2(124f, 124f);
 
         Image image = go.GetComponent<Image>();
-        image.sprite = sourceImage != null ? sourceImage.sprite : null;
-        image.type = Image.Type.Simple;
+        RuntimeUI.ApplyRawSprite(image, sourceImage != null && sourceImage.sprite != null ? sourceImage.sprite : RawUiLibrary.Circle);
         image.color = Color.white;
         image.raycastTarget = true;
 
@@ -152,7 +151,7 @@ public class PowerWheelUI : MonoBehaviour
 
         // Accent ring that glows when a power is armed.
         Image ring = RuntimeUI.CreateImage(go.transform, "AccentRing", new Color(1f, 1f, 1f, 0f));
-        ring.sprite = PowerSprites.Ring;
+        RuntimeUI.ApplyRawSprite(ring, PowerSprites.Ring);
         ring.type = Image.Type.Simple;
         ring.raycastTarget = false;
         RectTransform ringRect = ring.rectTransform;
@@ -216,7 +215,7 @@ public class PowerWheelUI : MonoBehaviour
         backButton.onClick.AddListener(OnBackdropClicked);
 
         Image backGlow = RuntimeUI.CreateImage(content, "BackGlow", new Color(0.3f, 0.48f, 0.95f, 0.085f));
-        backGlow.sprite = PowerSprites.Glow;
+        RuntimeUI.ApplyRawSprite(backGlow, PowerSprites.Glow);
         backGlow.type = Image.Type.Simple;
         backGlow.raycastTarget = false;
         SetCentered(backGlow.rectTransform, new Vector2(0f, -26f), new Vector2(1180f, 1180f));
@@ -230,17 +229,17 @@ public class PowerWheelUI : MonoBehaviour
 
         // Wheel body: soft dark disc with two faint concentric rings.
         Image wheelDisc = RuntimeUI.CreateImage(wheelRoot, "WheelDisc", new Color(0.035f, 0.045f, 0.075f, 0.8f));
-        wheelDisc.sprite = PowerSprites.Circle;
+        RuntimeUI.ApplyRawSprite(wheelDisc, PowerSprites.Circle);
         wheelDisc.raycastTarget = false;
         SetCentered(wheelDisc.rectTransform, Vector2.zero, new Vector2(672f, 672f));
 
         Image wheelRingOuter = RuntimeUI.CreateImage(wheelRoot, "WheelRingOuter", new Color(0.78f, 0.86f, 1f, 0.14f));
-        wheelRingOuter.sprite = PowerSprites.ThinRing;
+        RuntimeUI.ApplyRawSprite(wheelRingOuter, PowerSprites.ThinRing);
         wheelRingOuter.raycastTarget = false;
         SetCentered(wheelRingOuter.rectTransform, Vector2.zero, new Vector2(672f, 672f));
 
         Image wheelRingInner = RuntimeUI.CreateImage(wheelRoot, "WheelRingInner", new Color(0.78f, 0.86f, 1f, 0.16f));
-        wheelRingInner.sprite = PowerSprites.ThinRing;
+        RuntimeUI.ApplyRawSprite(wheelRingInner, PowerSprites.ThinRing);
         wheelRingInner.raycastTarget = false;
         SetCentered(wheelRingInner.rectTransform, Vector2.zero, new Vector2(292f, 292f));
 
@@ -291,7 +290,7 @@ public class PowerWheelUI : MonoBehaviour
         slot.rect = rect;
 
         Image bg = go.GetComponent<Image>();
-        bg.sprite = PowerSprites.Circle;
+        RuntimeUI.ApplyRawSprite(bg, PowerSprites.Circle);
         bg.type = Image.Type.Simple;
         bg.color = Color.Lerp(new Color(0.07f, 0.085f, 0.125f, 0.97f), def.accent, 0.2f);
         bg.raycastTarget = true;
@@ -317,14 +316,14 @@ public class PowerWheelUI : MonoBehaviour
 
         Image glow = RuntimeUI.CreateImage(go.transform, "Glow",
             new Color(def.accent.r, def.accent.g, def.accent.b, 0.22f));
-        glow.sprite = PowerSprites.Glow;
+        RuntimeUI.ApplyRawSprite(glow, PowerSprites.Glow);
         glow.raycastTarget = false;
         Stretch(glow.rectTransform, 8f);
         slot.glow = glow;
 
         Image ring = RuntimeUI.CreateImage(go.transform, "Ring",
             new Color(def.accent.r, def.accent.g, def.accent.b, 0.86f));
-        ring.sprite = PowerSprites.Ring;
+        RuntimeUI.ApplyRawSprite(ring, PowerSprites.Ring);
         ring.raycastTarget = false;
         Stretch(ring.rectTransform, 3f);
         slot.ring = ring;
@@ -349,7 +348,7 @@ public class PowerWheelUI : MonoBehaviour
         slot.cooldownLabel = cooldownLabel;
 
         Image armedRing = RuntimeUI.CreateImage(go.transform, "ArmedRing", def.accent);
-        armedRing.sprite = PowerSprites.Ring;
+        RuntimeUI.ApplyRawSprite(armedRing, PowerSprites.Ring);
         armedRing.raycastTarget = false;
         Stretch(armedRing.rectTransform, -13f);
         armedRing.gameObject.SetActive(false);
@@ -372,7 +371,7 @@ public class PowerWheelUI : MonoBehaviour
         rect.sizeDelta = new Vector2(158f, 158f);
 
         Image bg = go.GetComponent<Image>();
-        bg.sprite = PowerSprites.Circle;
+        RuntimeUI.ApplyRawSprite(bg, PowerSprites.Circle);
         bg.type = Image.Type.Simple;
         bg.color = new Color(0.07f, 0.085f, 0.13f, 0.98f);
         bg.raycastTarget = true;
@@ -395,7 +394,7 @@ public class PowerWheelUI : MonoBehaviour
         button.onClick.AddListener(OnHubClicked);
 
         Image ring = RuntimeUI.CreateImage(go.transform, "HubRing", new Color(0.82f, 0.88f, 1f, 0.62f));
-        ring.sprite = PowerSprites.ThinRing;
+        RuntimeUI.ApplyRawSprite(ring, PowerSprites.ThinRing);
         ring.raycastTarget = false;
         Stretch(ring.rectTransform, 2f);
 

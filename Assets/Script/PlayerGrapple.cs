@@ -146,8 +146,6 @@ public class PlayerGrapple : MonoBehaviour
         if (ropeCoreTexture != null) Destroy(ropeCoreTexture);
         if (ropeGlowTexture != null) Destroy(ropeGlowTexture);
         if (hookButtonObject != null) Destroy(hookButtonObject);
-        if (hookSprite != null) Destroy(hookSprite);
-        if (hookTexture != null) Destroy(hookTexture);
     }
 
     void Update()
@@ -510,7 +508,7 @@ public class PlayerGrapple : MonoBehaviour
         }
         if (source == null || source.parent == null) return;
 
-        hookSprite = BuildHookSprite();
+        hookSprite = RawUiLibrary.Circle;
 
         GameObject go = new GameObject("GrappleHookButton",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
@@ -526,7 +524,7 @@ public class PlayerGrapple : MonoBehaviour
         hookBaseScale = source.localScale;
 
         hookButtonImage = go.GetComponent<Image>();
-        hookButtonImage.sprite = hookSprite;
+        RuntimeUI.ApplyRawSprite(hookButtonImage, hookSprite);
         hookButtonImage.color = Color.white;
         hookButtonImage.preserveAspect = true;
         hookButtonImage.raycastTarget = true;
@@ -635,83 +633,9 @@ public class PlayerGrapple : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Draws the hook badge icon procedurally so no extra sprite asset is needed.
-    /// </summary>
     private Sprite BuildHookSprite()
     {
-        const int size = 128;
-        hookTexture = new Texture2D(size, size, TextureFormat.RGBA32, false, false);
-        hookTexture.name = "GrappleHookIcon (Runtime)";
-        hookTexture.wrapMode = TextureWrapMode.Clamp;
-        hookTexture.filterMode = FilterMode.Bilinear;
-        hookTexture.hideFlags = HideFlags.HideAndDontSave;
-
-        Color[] pixels = new Color[size * size];
-        float aa = 2.2f / size;
-
-        Vector2 ringCenter = new Vector2(0.5f, 0.795f);
-        Vector2 shankTop = new Vector2(0.5f, 0.725f);
-        Vector2 shankBottom = new Vector2(0.5f, 0.415f);
-        Vector2 arcCenter = new Vector2(0.365f, 0.415f);
-        float arcRadius = 0.135f;
-        Vector2 arcEndTop = new Vector2(0.23f, 0.415f);
-        Vector2 tipEnd = new Vector2(0.16f, 0.495f);
-
-        Color badgeInner = new Color(0.045f, 0.12f, 0.16f, 0.92f);
-        Color badgeOuter = new Color(0.015f, 0.04f, 0.065f, 0.92f);
-        Color rimColor = hookAccentColor;
-        Color glyphColor = new Color(0.94f, 1f, 1f, 1f);
-        Color glowColor = new Color(hookAccentColor.r, hookAccentColor.g, hookAccentColor.b, 0.42f);
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                Vector2 p = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
-                float dc = Vector2.Distance(p, new Vector2(0.5f, 0.5f));
-
-                // Badge fill
-                float fill = 1f - SmoothEdge(0.425f - aa, 0.425f + aa, dc);
-                Color fillColor = Color.Lerp(badgeInner, badgeOuter, Mathf.Clamp01(dc / 0.425f));
-
-                // Cyan rim
-                float rimHalf = 0.016f;
-                float rimDist = Mathf.Abs(dc - 0.425f) - rimHalf;
-                float rim = 1f - SmoothEdge(-aa, aa, rimDist);
-
-                // Soft outer glow
-                float glowT = Mathf.Clamp01((dc - 0.42f) / 0.07f);
-                float glow = dc > 0.42f ? (1f - glowT) * (1f - glowT) : 1f;
-
-                // Hook glyph (ring + shank + J arc + tip)
-                float ring = Mathf.Abs(Vector2.Distance(p, ringCenter) - 0.062f) - 0.021f;
-                float shank = DistanceToSegment(p, shankTop, shankBottom) - 0.027f;
-                float arc;
-                if (p.y <= arcCenter.y)
-                    arc = Mathf.Abs(Vector2.Distance(p, arcCenter) - arcRadius) - 0.027f;
-                else
-                    arc = Mathf.Min(Vector2.Distance(p, shankBottom),
-                        Vector2.Distance(p, arcEndTop)) - 0.027f;
-                float tip = DistanceToSegment(p, arcEndTop, tipEnd) - 0.024f;
-                float glyphDist = Mathf.Min(Mathf.Min(ring, shank), Mathf.Min(arc, tip));
-                float glyph = 1f - SmoothEdge(-aa, aa, glyphDist);
-
-                Color c = new Color(0f, 0f, 0f, 0f);
-                c = Over(c, glowColor, glow);
-                c = Over(c, fillColor, fill);
-                c = Over(c, rimColor, rim);
-                c = Over(c, glyphColor, glyph);
-                pixels[y * size + x] = c;
-            }
-        }
-
-        hookTexture.SetPixels(pixels);
-        hookTexture.Apply(false, false);
-        hookSprite = Sprite.Create(hookTexture, new Rect(0, 0, size, size),
-            new Vector2(0.5f, 0.5f), 100f);
-        hookSprite.name = "GrappleHookIcon";
-        return hookSprite;
+        return RawUiLibrary.Circle;
     }
 
     /// <summary>GLSL-style smoothstep: 0 below edge0, 1 above edge1, smooth in between.</summary>

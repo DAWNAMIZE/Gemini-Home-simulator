@@ -135,9 +135,10 @@ public class CustomerOrderBubble : MonoBehaviour
 
         Image background = bubble.GetComponent<Image>();
         background.color = new Color(0.98f, 0.97f, 0.92f, 0.97f);
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
 
         Image accent = RuntimeUI.CreateImage(bubble.transform, "Accent",
-            new Color(0.90f, 0.47f, 0.17f, 1f));
+        new Color(0.90f, 0.47f, 0.17f, 1f), RawUiLibrary.Pill);
         RectTransform accentRt = accent.rectTransform;
         accentRt.anchorMin = new Vector2(0f, 1f);
         accentRt.anchorMax = new Vector2(1f, 1f);
@@ -178,6 +179,7 @@ public class CustomerOrderBubble : MonoBehaviour
 
         Image progressBackground = progress.GetComponent<Image>();
         progressBackground.color = new Color(0.16f, 0.17f, 0.19f, 1f);
+        RuntimeUI.ApplyRawSprite(progressBackground, RawUiLibrary.Pill);
 
         RectTransform fillArea = RuntimeUI.CreateRect(progress.transform, "FillArea");
         fillArea.anchorMin = Vector2.zero;
@@ -186,7 +188,7 @@ public class CustomerOrderBubble : MonoBehaviour
         fillArea.offsetMax = new Vector2(-4f, -4f);
 
         Image fill = RuntimeUI.CreateImage(fillArea, "Fill",
-            new Color(0.32f, 0.78f, 0.42f, 1f));
+        new Color(0.32f, 0.78f, 0.42f, 1f), RawUiLibrary.Pill);
         progressFill = fill;
 
         RectTransform fillRt = fill.rectTransform;

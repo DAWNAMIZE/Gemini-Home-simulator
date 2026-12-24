@@ -115,73 +115,8 @@ public static class CookingSmokeEffect
 
     private static Material GetPuffMaterial()
     {
-        if (puffMaterial != null) return puffMaterial;
-
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-        if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
-        if (shader == null) return null;
-
-        puffMaterial = new Material(shader);
-        puffMaterial.name = "Cooking Smoke Puff (Runtime)";
-
-        Texture2D texture = BuildPuffTexture();
-        if (puffMaterial.HasProperty("_BaseMap"))
-            puffMaterial.SetTexture("_BaseMap", texture);
-        if (puffMaterial.HasProperty("_MainTex"))
-            puffMaterial.SetTexture("_MainTex", texture);
-        if (puffMaterial.HasProperty("_BaseColor"))
-            puffMaterial.SetColor("_BaseColor", Color.white);
-        if (puffMaterial.HasProperty("_Color"))
-            puffMaterial.color = Color.white;
-
-        // URP particle shaders default to the opaque pass. Switch the runtime
-        // material to alpha blending so the puffs stay soft and see-through.
-        if (puffMaterial.HasProperty("_Surface"))
-            puffMaterial.SetFloat("_Surface", 1f);
-        if (puffMaterial.HasProperty("_Blend"))
-            puffMaterial.SetFloat("_Blend", 0f);
-        if (puffMaterial.HasProperty("_SrcBlend"))
-            puffMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-        if (puffMaterial.HasProperty("_DstBlend"))
-            puffMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-        if (puffMaterial.HasProperty("_ZWrite"))
-            puffMaterial.SetInt("_ZWrite", 0);
-        if (puffMaterial.HasProperty("_AlphaClip"))
-            puffMaterial.SetFloat("_AlphaClip", 0f);
-
-        puffMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        puffMaterial.DisableKeyword("_ALPHATEST_ON");
-        puffMaterial.SetOverrideTag("RenderType", "Transparent");
-        puffMaterial.renderQueue = (int)RenderQueue.Transparent;
+        if (puffMaterial == null)
+            puffMaterial = VfxPackLibrary.SmokeAlpha1;
         return puffMaterial;
-    }
-
-    private static Texture2D BuildPuffTexture()
-    {
-        const int size = 64;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        texture.name = "Cooking Smoke Puff (Runtime)";
-        texture.wrapMode = TextureWrapMode.Clamp;
-
-        Color[] pixels = new Color[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x + 0.5f) / size * 2f - 1f;
-                float ny = (y + 0.5f) / size * 2f - 1f;
-                float distance = Mathf.Sqrt(nx * nx + ny * ny);
-                float alpha = Mathf.SmoothStep(1f, 0f, distance);
-                alpha *= 0.85f + 0.15f * Mathf.PerlinNoise(x * 0.22f, y * 0.22f);
-                pixels[y * size + x] =
-                    new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            }
-        }
-
-        texture.SetPixels(pixels);
-        texture.Apply();
-        return texture;
     }
 }

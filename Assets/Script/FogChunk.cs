@@ -27,26 +27,18 @@ public class FogChunk : MonoBehaviour
     public Transform visualRoot;
     public ParticleSystem[] fogParticles;
     public GameObject burnEffect;
-    [Tooltip("World-space radius of the shader glow at the lamp focus point.")]
+    [Tooltip("World-space radius of the burn spark burst at the lamp focus point.")]
     public float impactRadius = 2.4f;
 
     private BoxCollider solid;
     private Bounds cachedBounds;
-    private ParticleSystemRenderer[] fogRenderers;
     private float[] fogBaseRates;
-    private MaterialPropertyBlock burnBlock;
     private Vector3 lastBurnPoint;
-    private Vector3 appliedBurnPoint;
-    private float appliedBurnStrength = -1f;
     private float burnEffectBaseScale = 1f;
     private float maxDensity;
     private float lastBurnTime = -100f;
     private float nextWarningTime;
     private bool cleared;
-
-    private static readonly int BurnPointId = Shader.PropertyToID("_BurnPoint");
-    private static readonly int BurnRadiusId = Shader.PropertyToID("_BurnRadius");
-    private static readonly int BurnStrengthId = Shader.PropertyToID("_BurnStrength");
 
     public bool CanBurn => !cleared && density > 0.001f;
 
@@ -98,18 +90,14 @@ public class FogChunk : MonoBehaviour
     {
         if (fogParticles == null)
         {
-            fogRenderers = new ParticleSystemRenderer[0];
             fogBaseRates = new float[0];
             return;
         }
 
-        fogRenderers = new ParticleSystemRenderer[fogParticles.Length];
         fogBaseRates = new float[fogParticles.Length];
         for (int i = 0; i < fogParticles.Length; i++)
         {
             if (fogParticles[i] == null) continue;
-            fogRenderers[i] =
-                fogParticles[i].GetComponent<ParticleSystemRenderer>();
             // Remember the authored emission rate so burning can thin the
             // smoke proportionally instead of dropping straight to zero.
             fogBaseRates[i] = Mathf.Max(0f,
@@ -160,39 +148,6 @@ public class FogChunk : MonoBehaviour
             }
             if (burnEffect.activeSelf != burning)
                 burnEffect.SetActive(burning);
-        }
-
-        float burnGlow = Mathf.Clamp01(1f - sinceBurn / 0.7f);
-        ApplyBurnShader(lastBurnPoint, burnGlow);
-    }
-
-    /// <summary>
-    /// Pushes the current focus point into the fog particle material so the
-    /// shader can draw a hot, flickering impact patch exactly where the lamp
-    /// beam strikes the fog.
-    /// </summary>
-    private void ApplyBurnShader(Vector3 point, float strength)
-    {
-        if (fogRenderers == null) CacheFogRenderers();
-        if (fogRenderers == null || fogRenderers.Length == 0) return;
-
-        bool pointMoved = (point - appliedBurnPoint).sqrMagnitude > 0.0001f;
-        if (Mathf.Abs(strength - appliedBurnStrength) < 0.001f &&
-            (strength <= 0.001f || !pointMoved))
-            return;
-
-        appliedBurnStrength = strength;
-        appliedBurnPoint = point;
-
-        if (burnBlock == null) burnBlock = new MaterialPropertyBlock();
-        burnBlock.SetVector(BurnPointId, point);
-        burnBlock.SetFloat(BurnRadiusId, Mathf.Max(0.1f, impactRadius));
-        burnBlock.SetFloat(BurnStrengthId, strength);
-
-        for (int i = 0; i < fogRenderers.Length; i++)
-        {
-            if (fogRenderers[i] != null)
-                fogRenderers[i].SetPropertyBlock(burnBlock);
         }
     }
 

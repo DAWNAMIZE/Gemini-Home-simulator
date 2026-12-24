@@ -156,7 +156,7 @@ public class ArmoryUI : MonoBehaviour
         panelRt.anchoredPosition = Vector2.zero;
         panelRt.sizeDelta = new Vector2(1600f, 900f);
 
-        Image topStrip = RuntimeUI.CreateImage(panel.transform, "TopStrip", WeaponAccent);
+        Image topStrip = RuntimeUI.CreateImage(panel.transform, "TopStrip", WeaponAccent, RawUiLibrary.Pill);
         RectTransform stripRt = topStrip.rectTransform;
         stripRt.anchorMin = new Vector2(0f, 1f);
         stripRt.anchorMax = new Vector2(1f, 1f);
@@ -364,8 +364,9 @@ public class ArmoryUI : MonoBehaviour
 
         Image background = root.GetComponent<Image>();
         background.color = RowColor;
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
 
-        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", entry.Color);
+        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", entry.Color, RawUiLibrary.Circle);
         SetRect(swatch.rectTransform, new Vector2(0f, 0.5f), new Vector2(10f, 0f),
             new Vector2(24f, 24f), new Vector2(0f, 0.5f));
         swatch.raycastTarget = false;

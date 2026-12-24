@@ -209,6 +209,7 @@ public class OvenFuelIndicator : MonoBehaviour
 
         Image bark = logGo.GetComponent<Image>();
         bark.color = BarkColor;
+        RuntimeUI.ApplyRawSprite(bark, RawUiLibrary.Pill);
         bark.raycastTarget = false;
         logBarks.Add(bark);
 

@@ -317,6 +317,7 @@ public class PrepStationUI : MonoBehaviour
 
         Image background = slot.GetComponent<Image>();
         background.color = new Color(0.13f, 0.17f, 0.23f, 0.96f);
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
 
         Button button = slot.GetComponent<Button>();
         button.targetGraphic = background;
@@ -338,7 +339,7 @@ public class PrepStationUI : MonoBehaviour
             iconRt.anchoredPosition = new Vector2(14f, 0f);
 
             Image icon = iconGo.GetComponent<Image>();
-            icon.sprite = recipe.recipeIcon;
+            RuntimeUI.ApplyRawSprite(icon, recipe.recipeIcon != null ? recipe.recipeIcon : RawUiLibrary.Panel);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
         }

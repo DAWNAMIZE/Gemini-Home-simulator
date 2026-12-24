@@ -22,6 +22,8 @@ public class RawUiLibrary : ScriptableObject
     public Sprite circle;
     public Sprite circleSmall;
     public Sprite disc;
+    public Sprite discLarge;
+    public Sprite ringMedium;
     public Sprite ring;
     public Sprite ringThick;
     public Sprite ringLarge;
@@ -103,6 +105,8 @@ public class RawUiLibrary : ScriptableObject
     public static Sprite Circle { get { RawUiLibrary l = Instance; return l != null ? l.circle : null; } }
     public static Sprite CircleSmall { get { RawUiLibrary l = Instance; return l != null ? l.circleSmall : null; } }
     public static Sprite Disc { get { RawUiLibrary l = Instance; return l != null ? l.disc : null; } }
+    public static Sprite DiscLarge { get { RawUiLibrary l = Instance; return l != null ? l.discLarge : null; } }
+    public static Sprite RingMedium { get { RawUiLibrary l = Instance; return l != null ? l.ringMedium : null; } }
     public static Sprite Ring { get { RawUiLibrary l = Instance; return l != null ? l.ring : null; } }
     public static Sprite RingThick { get { RawUiLibrary l = Instance; return l != null ? l.ringThick : null; } }
     public static Sprite RingLarge { get { RawUiLibrary l = Instance; return l != null ? l.ringLarge : null; } }
@@ -130,4 +134,5 @@ public class RawUiLibrary : ScriptableObject
     public static Sprite Square { get { RawUiLibrary l = Instance; return l != null ? l.square : null; } }
     public static Sprite SquareShadow { get { RawUiLibrary l = Instance; return l != null ? l.squareShadow : null; } }
     public static Sprite PanelIcon { get { RawUiLibrary l = Instance; return l != null ? l.panelIcon : null; } }
+    public static Sprite Fill { get { RawUiLibrary l = Instance; return l != null ? l.panelSmall : null; } }
 }

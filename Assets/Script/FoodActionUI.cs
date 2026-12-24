@@ -141,6 +141,7 @@ public class FoodActionUI : MonoBehaviour
 
         Image panelImage = panel.GetComponent<Image>();
         panelImage.color = new Color(0.04f, 0.05f, 0.08f, 0.94f);
+        RuntimeUI.ApplyRawSprite(panelImage, RawUiLibrary.Panel);
 
         // Title
         GameObject titleGo = new GameObject("Title",
@@ -191,6 +192,7 @@ public class FoodActionUI : MonoBehaviour
 
         Image image = go.GetComponent<Image>();
         image.color = color;
+        RuntimeUI.ApplyRawSprite(image, RawUiLibrary.Pill);
 
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;

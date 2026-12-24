@@ -12,10 +12,8 @@ public static class CombatVfx
     private static Material glowMaterial;
     private static Material starMaterial;
     private static Material sparkMaterial;
-    private static Material dustMaterial;
     private static Texture2D glowTexture;
     private static Texture2D starTexture;
-    private static Texture2D puffTexture;
 
     /// <summary>Plain white additive material, used by bullet and projectile trails.</summary>
     public static Material AdditiveFlatMaterial
@@ -74,27 +72,7 @@ public static class CombatVfx
 
     public static Material DustMaterial
     {
-        get
-        {
-            if (dustMaterial == null)
-            {
-                if (puffTexture == null) puffTexture = BuildPuffTexture();
-
-                Shader shader = Shader.Find("Sprites/Default");
-                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-                if (shader == null) shader = Shader.Find("Unlit/Transparent");
-
-                dustMaterial = shader != null ? new Material(shader) : null;
-                if (dustMaterial != null)
-                {
-                    dustMaterial.name = "CombatVfx Dust";
-                    dustMaterial.mainTexture = puffTexture;
-                    if (dustMaterial.HasProperty("_Color"))
-                        dustMaterial.SetColor("_Color", Color.white);
-                }
-            }
-            return dustMaterial;
-        }
+        get { return VfxPackLibrary.SmokeAlpha1; }
     }
 
     // ------------------------------------------------------------------
@@ -437,7 +415,8 @@ public static class CombatVfx
         ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
         renderer.alignment = ParticleSystemRenderSpace.View;
-        renderer.sharedMaterial = GlowMaterial;
+        Material flameMaterial = VfxPackLibrary.FlameAdd;
+        renderer.sharedMaterial = flameMaterial != null ? flameMaterial : GlowMaterial;
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
 
@@ -677,35 +656,6 @@ public static class CombatVfx
                 diagonal = (along1 + along2) * Mathf.Pow(reach, 3f) * 0.45f;
 
                 float alpha = Mathf.Clamp01(core + Mathf.Max(horizontal, vertical) * 0.9f + diagonal);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
-            }
-        }
-
-        texture.SetPixels(pixels);
-        texture.Apply();
-        return texture;
-    }
-
-    private static Texture2D BuildPuffTexture()
-    {
-        const int size = 64;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        texture.name = "CombatVfx Puff (Runtime)";
-        texture.wrapMode = TextureWrapMode.Clamp;
-        texture.filterMode = FilterMode.Bilinear;
-
-        Color[] pixels = new Color[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float nx = (x + 0.5f) / size * 2f - 1f;
-                float ny = (y + 0.5f) / size * 2f - 1f;
-                float r = Mathf.Sqrt(nx * nx + ny * ny);
-                float soft = Mathf.SmoothStep(1f, 0.15f, r);
-                float noise = 0.7f + 0.3f * Mathf.PerlinNoise(
-                    (nx + 1f) * 3.1f + 5.3f, (ny + 1f) * 3.1f + 1.7f);
-                float alpha = Mathf.Clamp01(soft * soft * noise);
                 pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
             }
         }

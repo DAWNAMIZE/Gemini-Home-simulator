@@ -24,12 +24,12 @@ public class PortablePot : MonoBehaviour, IInteractable
     [Tooltip("Scales the size of each smoke puff.")]
     public float smokePuffScale = 1f;
 
-    [Tooltip("Authored smoke prefab (Smoke ground). Falls back to a runtime " +
+    [Tooltip("VFX pack smoke prefab (VFX_Smoke). Falls back to a runtime " +
              "puff when empty.")]
     public GameObject smokePrefab;
 
     [Tooltip("Base scale applied to the authored smoke prefab.")]
-    public float smokePrefabScale = 0.075f;
+    public float smokePrefabScale = 0.45f;
 
     [Header("Audio (Optional)")]
     [Tooltip("Played when the pot is placed on the stove.")]

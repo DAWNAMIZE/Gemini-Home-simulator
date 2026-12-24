@@ -166,8 +166,8 @@ MonoBehaviour:
   landingShakeFrequency: 24
   landingShakeDuration: 0.38
   landingShakeRollRatio: 0.55
-  landingImpactPrefab: {fileID: 5034656251238326012, guid: 9de2fa19f0390d44491264d9cab8cec5, type: 3}
-  landingImpactEffectScale: 0.35
+  landingImpactPrefab: {fileID: 2263400886593003554, guid: 0cd9e54cc4fc33042988600b5948fbdb, type: 3}
+  landingImpactEffectScale: 1.6
   landingImpactEffectLifetime: 2.6
   lookSensitivity: 94.5
   lookSmoothTime: 0.014

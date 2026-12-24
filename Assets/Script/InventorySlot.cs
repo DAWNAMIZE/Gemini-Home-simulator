@@ -26,6 +26,7 @@ public class InventorySlot : MonoBehaviour
             {
                 Image image = gameObject.AddComponent<Image>();
                 image.color = new Color(0f, 0f, 0f, 0.01f);
+                RuntimeUI.ApplyRawSprite(image, RawUiLibrary.Panel);
             }
 
             button = gameObject.AddComponent<Button>();

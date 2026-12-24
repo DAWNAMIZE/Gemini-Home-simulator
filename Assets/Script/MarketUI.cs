@@ -163,7 +163,7 @@ public class MarketUI : MonoBehaviour
         panelRt.anchoredPosition = Vector2.zero;
         panelRt.sizeDelta = new Vector2(1520f, 880f);
 
-        Image topStrip = RuntimeUI.CreateImage(panel.transform, "TopStrip", BuyAccent);
+        Image topStrip = RuntimeUI.CreateImage(panel.transform, "TopStrip", BuyAccent, RawUiLibrary.Pill);
         RectTransform stripRt = topStrip.rectTransform;
         stripRt.anchorMin = new Vector2(0f, 1f);
         stripRt.anchorMax = new Vector2(1f, 1f);
@@ -588,8 +588,9 @@ public class MarketUI : MonoBehaviour
 
         Image background = root.GetComponent<Image>();
         background.color = RowColor;
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
 
-        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", entry.Color);
+        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", entry.Color, RawUiLibrary.Circle);
         SetRect(swatch.rectTransform, new Vector2(0f, 0.5f), new Vector2(12f, 0f),
             new Vector2(30f, 30f), new Vector2(0f, 0.5f));
         swatch.raycastTarget = false;
@@ -689,8 +690,9 @@ public class MarketUI : MonoBehaviour
 
         Image background = root.GetComponent<Image>();
         background.color = RowColor;
+        RuntimeUI.ApplyRawSprite(background, RawUiLibrary.Panel);
 
-        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", swatchColor);
+        Image swatch = RuntimeUI.CreateImage(root.transform, "Swatch", swatchColor, RawUiLibrary.Circle);
         SetRect(swatch.rectTransform, new Vector2(0f, 0.5f), new Vector2(12f, 0f),
             new Vector2(26f, 26f), new Vector2(0f, 0.5f));
         swatch.raycastTarget = false;
@@ -887,6 +889,7 @@ public class MarketUI : MonoBehaviour
 
             Image bg = empty.GetComponent<Image>();
             bg.color = RowColor;
+            RuntimeUI.ApplyRawSprite(bg, RawUiLibrary.Panel);
 
             TMP_Text label = RuntimeUI.CreateText(empty.transform, "Label",
                 "No ingredients in the backpack to sell.", 20f,

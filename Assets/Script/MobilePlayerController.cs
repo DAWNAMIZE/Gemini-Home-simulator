@@ -74,11 +74,11 @@ public class MobilePlayerController : MonoBehaviour
     public float landingShakeDuration = 0.38f;
     [Tooltip("How much of the landing shake goes into camera roll.")]
     [Range(0f, 1f)] public float landingShakeRollRatio = 0.55f;
-    [Tooltip("Smoke AOE explosion prefab spawned where the player hits the ground. " +
+    [Tooltip("VFX pack smoke prefab (VFX_Smoke) spawned where the player hits the ground. " +
              "Leave empty to use the built-in dust effect.")]
     public GameObject landingImpactPrefab;
     [Tooltip("Base scale of the landing smoke effect. Full-strength high falls scale it up by 2.6x.")]
-    public float landingImpactEffectScale = 0.35f;
+    public float landingImpactEffectScale = 1.6f;
     [Tooltip("Seconds before the landing smoke effect is removed.")]
     public float landingImpactEffectLifetime = 2.6f;
 

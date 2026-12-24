@@ -335,44 +335,7 @@ public class BackpackUIManager : MonoBehaviour
 
     private Sprite GetRoundedSprite()
     {
-        if (roundedSprite != null) return roundedSprite;
-
-        const int size = 64;
-        const int radius = 14;
-
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        texture.name = "HotbarRounded";
-        texture.wrapMode = TextureWrapMode.Clamp;
-        texture.filterMode = FilterMode.Bilinear;
-
-        Color32[] pixels = new Color32[size * size];
-        float half = size * 0.5f;
-        float straightHalf = half - radius;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float dx = Mathf.Abs(x + 0.5f - half) - straightHalf;
-                float dy = Mathf.Abs(y + 0.5f - half) - straightHalf;
-                float outsideX = Mathf.Max(dx, 0f);
-                float outsideY = Mathf.Max(dy, 0f);
-                float outside = Mathf.Sqrt(outsideX * outsideX + outsideY * outsideY) - radius;
-                float inside = Mathf.Min(Mathf.Max(dx, dy), 0f);
-                float distance = outside + inside;
-                byte alpha = (byte)Mathf.Clamp(
-                    Mathf.RoundToInt((0.5f - distance) * 255f), 0, 255);
-                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
-            }
-        }
-
-        texture.SetPixels32(pixels);
-        texture.Apply();
-
-        roundedSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
-            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
-            new Vector4(radius, radius, radius, radius));
-        roundedSprite.name = "HotbarRounded";
+        if (roundedSprite == null) roundedSprite = RawUiLibrary.Panel;
         return roundedSprite;
     }
 
@@ -669,13 +632,15 @@ public class BackpackUIManager : MonoBehaviour
         Transform existing = parent.Find(name);
         if (existing != null)
         {
-            Image image = existing.GetComponent<Image>();
-            if (image != null) return image;
+            Image existingImage = existing.GetComponent<Image>();
+            if (existingImage != null) return existingImage;
         }
 
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         go.transform.SetParent(parent, false);
-        return go.GetComponent<Image>();
+        Image image = go.GetComponent<Image>();
+        RuntimeUI.ApplyRawSprite(image, RawUiLibrary.Panel);
+        return image;
     }
 
     private static TMP_Text EnsureTextChild(Transform parent, string name)
