@@ -151,13 +151,16 @@ MonoBehaviour:
   bulletForce: 50
   muzzleFlash: {fileID: 0}
   audioSource: {fileID: 0}
-  fireSound: {fileID: 0}
+  fireSound: {fileID: 8300000, guid: 7239ef6ea86d9374e934e7476786a489, type: 3}
   fireVolume: 0.8
   tracerPrefab: {fileID: 0}
   tracerLifetime: 0.15
   slideModel: {fileID: 453658886597711274}
   slideKickbackDistance: 0.05
   slideSpeed: 20
+  useAimAssist: 1
+  aimAssistAngle: 5
+  aimAssistRange: 70
   cameraRecoilPitch: 2.6
   cameraRecoilYaw: 0.45
 --- !u!114 &505851829863910501

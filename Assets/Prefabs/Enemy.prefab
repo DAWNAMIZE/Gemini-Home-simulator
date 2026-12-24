@@ -171,6 +171,10 @@ MonoBehaviour:
   firePoint: {fileID: 4840746585965993526}
   projectileForce: 40
   fireRate: 1.5
+  turnSpeed: 8
+  eyeHeight: 1.25
+  provokedDuration: 8
+  repathInterval: 0.25
   doorAttackDamage: 15
   doorAttackInterval: 0.75
   doorAttackRange: 3
