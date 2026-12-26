@@ -20,8 +20,8 @@ public class FireLampUI : MonoBehaviour
     public Vector3 handEuler = new Vector3(2f, -6f, 4f);
     public float handScale = 0.45f;
 
-    private const float PanelWidth = 104f;
-    private const float PanelHeight = 140f;
+    private const float PanelWidth = 150f;
+    private const float PanelHeight = 200f;
     private const float PanelGap = 8f;
     private const float FuelWidth = 88f;
     private const float FuelHeight = 12f;

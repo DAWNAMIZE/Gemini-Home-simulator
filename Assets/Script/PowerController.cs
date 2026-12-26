@@ -415,18 +415,45 @@ public class PowerController : MonoBehaviour
         float yaw = Random.Range(0f, 360f);
         Quaternion flatRot = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0f, yaw, 0f);
 
-        PowerVfx.Spawn("PW_PlexusAoE", point + Vector3.up * 0.05f, flatRot, 0.98f, 3.4f, 0.7f);
-        PowerVfx.Spawn("PW_ElectroHit", point + Vector3.up * 0.2f, Quaternion.Euler(0f, yaw, 0f), 1.2f, 2.4f, 0.1f);
-        PowerVfx.Spawn("PW_SparksExplodePink", point + Vector3.up * 0.35f, Quaternion.Euler(0f, yaw + 70f, 0f), 1.15f, 1.8f, 0.1f);
+        // Layered opening blast: oversized ground cracks, impact flash and a
+        // dense spark burst to sell the initial strike.
+        PowerVfx.Spawn("PW_PlexusAoE", point + Vector3.up * 0.05f, flatRot, 1.4f, 3.6f, 0.75f);
+        PowerVfx.Spawn("PW_ElectroHit", point + Vector3.up * 0.2f, Quaternion.Euler(0f, yaw, 0f), 1.85f, 2.8f, 0.1f);
+        PowerVfx.Spawn("PW_SparksExplodePink", point + Vector3.up * 0.35f, Quaternion.Euler(0f, yaw + 70f, 0f), 1.7f, 2.0f, 0.1f);
 
-        float angle = Random.Range(0f, Mathf.PI * 2f);
-        Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (def.radius * 0.45f);
-        StartCoroutine(DelayedSpawn(0.09f, "PW_ElectroHit", point + offset + Vector3.up * 0.2f,
-            Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0.95f, 2.2f, 0.1f));
+        // Staggered follow-up strikes and shock rings scattered across the
+        // marked radius so the whole area feels caught in a violent barrage.
+        float baseAngle = yaw * Mathf.Deg2Rad;
+        const int followUps = 5;
+        for (int i = 0; i < followUps; i++)
+        {
+            float angle = baseAngle + i * 2.39996f + Random.Range(-0.22f, 0.22f);
+            float dist = Mathf.Lerp(def.radius * 0.28f, def.radius * 0.82f, (i + 0.5f) / followUps);
+            Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
+            float delay = 0.04f + i * 0.08f + Random.Range(0f, 0.04f);
+            float strikeYaw = Random.Range(0f, 360f);
+
+            StartCoroutine(DelayedSpawn(delay, "PW_ElectroHit",
+                point + offset + Vector3.up * 0.22f, Quaternion.Euler(0f, strikeYaw, 0f),
+                Random.Range(1.2f, 1.55f), 2.4f, 0.1f));
+
+            StartCoroutine(DelayedSpawn(delay + 0.03f, "PW_SparksExplodePink",
+                point + offset + Vector3.up * 0.35f, Quaternion.Euler(0f, strikeYaw + 55f, 0f),
+                Random.Range(1.2f, 1.6f), 1.8f, 0.1f));
+
+            if (i == 0 || i == 3)
+            {
+                Quaternion ringRot = Quaternion.FromToRotation(Vector3.up, normal) *
+                                     Quaternion.Euler(0f, strikeYaw, 0f);
+                StartCoroutine(DelayedSpawn(delay + 0.02f, "PW_PlexusAoE",
+                    point + offset * 0.45f + Vector3.up * 0.05f, ringRot,
+                    Random.Range(1.15f, 1.35f), 2.9f, 0.6f));
+            }
+        }
 
         SpawnLightningAura();
         DamageEnemiesInSphere(point + Vector3.up * 0.5f, def.radius, 90, 3.6f);
-        Recoil(1.8f, 0.7f);
+        Recoil(2.6f, 1.15f);
     }
 
     private void SpawnLightningAura()
@@ -435,7 +462,7 @@ public class PowerController : MonoBehaviour
         if (holder == null) return;
 
         GameObject aura = PowerVfx.Spawn("PW_LightningAura", holder.position, Quaternion.identity,
-            1.08f, 2.6f, 0.2f, true, holder);
+            1.4f, 2.8f, 0.25f, true, holder);
         if (aura == null) return;
 
         aura.transform.localPosition = new Vector3(0f, 0.02f, 0f);
@@ -511,7 +538,7 @@ public class PowerController : MonoBehaviour
     private IEnumerator SwordRainRoutine(Vector3 center, Vector3 normal)
     {
         const int count = 8;
-        const float swordScale = 1.55f;
+        const float swordScale = 2.4f;
         const float tipLocal = 1.05f * swordScale;
         const float embed = 0.28f;
 
@@ -598,7 +625,7 @@ public class PowerController : MonoBehaviour
                         Quaternion hitRot = Quaternion.FromToRotation(Vector3.up, norms[i]) *
                                             Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
                         PowerVfx.Spawn("PW_SwordHit", lands[i] + norms[i] * 0.04f, hitRot,
-                            0.95f, 2.4f, 0.15f);
+                            1.15f, 2.4f, 0.15f);
                         DamageEnemiesInSphere(lands[i] + Vector3.up * 0.5f, 1.6f, 30, 3f);
                     }
                 }
@@ -634,9 +661,7 @@ public class PowerController : MonoBehaviour
         const float duration = 2.8f;
 
         PowerVfx.Spawn("PW_SmokeVortex", point + Vector3.up * 0.05f,
-            Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0.62f, duration + 0.25f, 0.2f, true);
-        PowerVfx.Spawn("PW_SmokeDrainCloud", point + Vector3.up * 0.1f,
-            Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 1.1f, 2.9f, 0.2f, true);
+            Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), 0.9f, duration + 0.25f, 0.2f, true);
 
         GameObject hazardGo = new GameObject("PowerSmokeDrainHazard");
         hazardGo.transform.position = point;
@@ -649,10 +674,9 @@ public class PowerController : MonoBehaviour
         hazard.damagePerTick = 22;
         hazard.healFraction = 0.35f;
         hazard.verticalTolerance = 3.2f;
-        hazard.pulseVfx = "PW_SmokeDrainCloud";
-        hazard.pulseVfxScale = 1.1f;
-        hazard.pulseInterval = 1.3f;
-        hazard.pulseVfxLifetime = 2.9f;
+        // The looping vortex covers the whole hazard duration on its own, so
+        // no extra pulse copies are spawned (keeps mobile overdraw low).
+        hazard.pulseVfx = null;
         hazard.Begin();
 
         Recoil(0.4f, 0.15f);

@@ -66,7 +66,7 @@ public class BackpackUIManager : MonoBehaviour
     public Color stashButtonColor = new Color(1f, 0.78f, 0.25f, 1f);
 
     private const int VisibleSlotCount = 4;
-    private const float HotbarSlotSize = 132f;
+    private const float HotbarSlotSize = 90f;
     private const float HotbarSlotSpacing = 10f;
     private const float HotbarPadding = 10f;
     private const float HotbarBottomOffset = 30f;
