@@ -52,7 +52,7 @@ public static class PowerCatalog
                 type = PowerType.FireBlast,
                 displayName = "Fire Blast",
                 slotLabel = "Fire\nBlast",
-                description = "Breathes fire and leaves a burning trail.",
+                description = "Calls down a fiery blast from the sky that erupts on impact.",
                 accent = new Color(1f, 0.56f, 0.22f, 1f),
                 range = 11f,
                 radius = 1.8f,

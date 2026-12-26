@@ -480,48 +480,131 @@ public class PowerController : MonoBehaviour
     // FIRE BLAST
     // ------------------------------------------------------------------
 
+    private const float FireFallDuration = 0.6f;
+    private const float FireFallHeight = 7.5f;
+    private const float FireFallForward = 4f;
+    private const float FireColumnScale = 1.5f;
+    private const float FireBurnDuration = 1.5f;
+
     private void ExecuteFire(PowerDefinition def, Vector3 point, Vector3 normal)
     {
         Vector3 feet;
-        if (!GetPlayerFeet(out feet)) feet = point;
+        Vector3 flatDir;
+        if (GetPlayerFeet(out feet))
+        {
+            Vector3 flat = point - feet;
+            flat.y = 0f;
+            flatDir = flat.sqrMagnitude > 0.0001f ? flat / flat.magnitude : GetPlayerFlatForward();
+        }
+        else
+        {
+            flatDir = GetPlayerFlatForward();
+        }
 
-        Vector3 chest = feet + Vector3.up * 1.2f;
-        Vector3 aimPoint = point + Vector3.up * 0.55f;
-        Vector3 dir = aimPoint - chest;
-        if (dir.sqrMagnitude < 0.04f)
-            dir = GetPlayerFlatForward();
-        dir.Normalize();
+        StartCoroutine(FireBlastRoutine(def, point, normal, flatDir));
+    }
 
-        PowerVfx.Spawn("PW_FireBreath", chest, Quaternion.LookRotation(dir, Vector3.up),
-            0.74f, 2.2f, 0.45f);
+    private IEnumerator FireBlastRoutine(PowerDefinition def, Vector3 point, Vector3 normal, Vector3 flatDir)
+    {
+        Vector3 impactBase = point + Vector3.up * 0.06f;
+        Vector3 skyStart = point + Vector3.up * FireFallHeight + flatDir * FireFallForward;
+        Vector3 fallVelocity = (impactBase - skyStart).normalized;
+        float yaw = Random.Range(0f, 360f);
 
-        Vector3 flat = point - feet;
-        flat.y = 0f;
-        float length = flat.magnitude;
-        Vector3 flatDir = length > 0.01f ? flat / length : GetPlayerFlatForward();
+        // CFXR Fire streaks down from the sky like a meteor column: the fire
+        // body leans along its trajectory with the flames trailing behind it.
+        Quaternion fallRot = Quaternion.FromToRotation(Vector3.up, -fallVelocity) *
+                             Quaternion.Euler(0f, yaw, 0f);
+        GameObject falling = PowerVfx.Spawn("PW_FireBlast", skyStart, fallRot,
+            FireColumnScale, FireFallDuration + 0.4f, 0.3f, true);
 
-        Vector3 start = feet + flatDir * Mathf.Min(1.0f, length * 0.4f) + Vector3.up * 0.06f;
-        Vector3 end = point + Vector3.up * 0.06f;
+        // Additive streak behind the descending fire so the sky-fall reads
+        // clearly from the third-person camera.
+        GameObject trailGo = new GameObject("PowerFireFallTrail");
+        trailGo.transform.position = skyStart;
+        TrailRenderer streak = trailGo.AddComponent<TrailRenderer>();
+        streak.time = 0.3f;
+        streak.startWidth = 1.25f;
+        streak.endWidth = 0.06f;
+        streak.minVertexDistance = 0.2f;
+        streak.alignment = LineAlignment.View;
+        streak.textureMode = LineTextureMode.Stretch;
+        streak.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        streak.receiveShadows = false;
+        streak.sharedMaterial = CombatVfx.TrailMaterial;
+        streak.startColor = new Color(1f, 0.74f, 0.32f, 0.92f);
+        streak.endColor = new Color(1f, 0.26f, 0.05f, 0f);
+        streak.numCapVertices = 2;
 
-        GameObject trailGo = new GameObject("PowerFireTrail");
-        trailGo.transform.position = end;
-        PowerFireTrail trail = trailGo.AddComponent<PowerFireTrail>();
-        trail.startPoint = start;
-        trail.endPoint = end;
-        trail.duration = 2.4f;
-        trail.firstTickDelay = 0.18f;
-        trail.tickInterval = 0.5f;
-        trail.damagePerTick = 14;
-        trail.radius = 1.35f;
-        trail.verticalTolerance = 2.6f;
-        trail.patchSpacing = 1.3f;
-        trail.patchScale = 0.48f;
-        trail.refreshInterval = 1.1f;
-        trail.patchLifetime = 1.8f;
-        trail.Begin();
+        float elapsed = 0f;
+        while (elapsed < FireFallDuration)
+        {
+            elapsed += Time.deltaTime;
+            float p = Mathf.Clamp01(elapsed / FireFallDuration);
+            float eased = p * p * (1.55f - 0.55f * p);
+            Vector3 pos = Vector3.Lerp(skyStart, impactBase, eased);
+            if (falling != null) falling.transform.position = pos;
+            trailGo.transform.position = pos;
+            yield return null;
+        }
 
-        DamageEnemiesInSphere(point + Vector3.up * 0.5f, def.radius, 55, 2.8f);
-        Recoil(1.4f, 0.45f);
+        streak.emitting = false;
+        Destroy(trailGo, 0.45f);
+        if (falling != null)
+        {
+            falling.transform.position = impactBase;
+            Destroy(falling);
+        }
+
+        // Fresh upright fire column keeps burning on the impact point.
+        PowerVfx.Spawn("PW_FireBlast", impactBase, Quaternion.Euler(0f, yaw, 0f),
+            FireColumnScale * 0.95f, FireBurnDuration, 0.45f, true);
+
+        // Main eruption right where the fire column lands.
+        Quaternion flatRot = Quaternion.FromToRotation(Vector3.up, normal);
+        PowerVfx.Spawn("PW_FireImpact", impactBase + normal * 0.3f,
+            flatRot * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f),
+            2.35f, 2.4f, 0.25f, true);
+
+        // Staggered outer bursts fill the marked radius so the whole blast
+        // reads as one big explosion instead of a single puff.
+        const int secondaryCount = 5;
+        float baseAngle = Random.Range(0f, Mathf.PI * 2f);
+        for (int i = 0; i < secondaryCount; i++)
+        {
+            float angle = baseAngle + i * (Mathf.PI * 2f / secondaryCount) + Random.Range(-0.22f, 0.22f);
+            float dist = def.radius * Random.Range(0.55f, 0.92f);
+            Vector3 sample = new Vector3(
+                point.x + Mathf.Cos(angle) * dist,
+                point.y,
+                point.z + Mathf.Sin(angle) * dist);
+
+            Vector3 burstPos;
+            Vector3 burstNormal;
+            if (TryGroundSnap(sample, point.y, out burstPos, out burstNormal))
+                burstPos += burstNormal * 0.28f;
+            else
+            {
+                burstPos = sample + Vector3.up * 0.32f;
+                burstNormal = normal;
+            }
+
+            float delay = 0.035f + i * 0.038f + Random.Range(0f, 0.03f);
+            float scale = Random.Range(1.3f, 1.65f);
+            bool lightOn = (i % 2) == 0;
+            StartCoroutine(DelayedFireImpact(delay, burstPos, burstNormal, scale, lightOn));
+        }
+
+        DamageEnemiesInSphere(point + Vector3.up * 0.5f, def.radius, 70, 3.0f);
+        Recoil(2.2f, 0.85f);
+    }
+
+    private IEnumerator DelayedFireImpact(float delay, Vector3 position, Vector3 normal, float scale, bool lightOn)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        Quaternion rot = Quaternion.FromToRotation(Vector3.up, normal) *
+                         Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        PowerVfx.Spawn("PW_FireImpact", position, rot, scale, 2.3f, 0.25f, lightOn);
     }
 
     // ------------------------------------------------------------------

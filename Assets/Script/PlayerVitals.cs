@@ -85,9 +85,10 @@ public class PlayerVitals : MonoBehaviour
     void CheckHealthImpact()
     {
         // Critical damage at zero.
-        if (hunger <= 0) currentHealth -= 1f * Time.deltaTime;
-        if (thirst <= 0) currentHealth -= 3f * Time.deltaTime;
-        if (stress >= 100) currentHealth -= 0.5f * Time.deltaTime;
+        float drain = 0f;
+        if (hunger <= 0) drain += 1f * Time.deltaTime;
+        if (thirst <= 0) drain += 3f * Time.deltaTime;
+        if (stress >= 100) drain += 0.5f * Time.deltaTime;
 
         // Once a survival level drops below the threshold, health starts
         // draining even before the stat bottoms out. Each low stat adds its
@@ -97,11 +98,11 @@ public class PlayerVitals : MonoBehaviour
                         LowStatPenalty(hygiene) +
                         LowStatPenalty(Sanity);
 
-        currentHealth -= penalty * Time.deltaTime;
+        drain += penalty * Time.deltaTime;
 
-        currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
-
-        if (currentHealth <= 0) Die();
+        // Route the drain through TakeDamage so the health-reduction VFX and
+        // death handling stay consistent with hostile damage.
+        if (drain > 0f) TakeDamage(drain);
     }
 
     private float LowStatPenalty(float value)
@@ -176,7 +177,11 @@ public class PlayerVitals : MonoBehaviour
     /// <summary>Restores health (used when eating a finished dish).</summary>
     public void Heal(float amount)
     {
+        if (isDead || amount <= 0f) return;
+
+        float before = currentHealth;
         currentHealth = Mathf.Clamp(currentHealth + amount, 0f, maxHealth);
+        if (currentHealth > before) PlayerStatusVfx.NotifyHealed(this);
     }
 
     /// <summary>Applies hostile damage (enemy projectile hits).</summary>
@@ -184,7 +189,9 @@ public class PlayerVitals : MonoBehaviour
     {
         if (isDead || amount <= 0f) return;
 
+        float before = currentHealth;
         currentHealth = Mathf.Clamp(currentHealth - amount, 0f, maxHealth);
+        if (currentHealth < before) PlayerStatusVfx.NotifyDamaged(this);
         if (currentHealth <= 0f) Die();
     }
 
