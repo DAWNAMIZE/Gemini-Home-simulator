@@ -43,7 +43,7 @@ public static class PowerCatalog
                 description = "Calls down a lightning burst on the marked area.",
                 accent = new Color(0.42f, 0.78f, 1f, 1f),
                 range = 15f,
-                radius = 2.8f,
+                radius = 4.5f,
                 cooldown = 3f,
                 previewScale = 0.85f
             },
@@ -55,7 +55,7 @@ public static class PowerCatalog
                 description = "Calls down a fiery blast from the sky that erupts on impact.",
                 accent = new Color(1f, 0.56f, 0.22f, 1f),
                 range = 11f,
-                radius = 1.8f,
+                radius = 3.0f,
                 cooldown = 3.5f,
                 previewScale = 0.58f
             },
@@ -67,7 +67,7 @@ public static class PowerCatalog
                 description = "Rains blades that crash down onto the area.",
                 accent = new Color(0.82f, 0.9f, 1f, 1f),
                 range = 14f,
-                radius = 3f,
+                radius = 4.5f,
                 cooldown = 5f,
                 previewScale = 0.9f
             },
@@ -79,7 +79,7 @@ public static class PowerCatalog
                 description = "Drains foes in the cloud and heals you.",
                 accent = new Color(0.74f, 0.5f, 1f, 1f),
                 range = 12f,
-                radius = 3f,
+                radius = 4.5f,
                 cooldown = 6f,
                 previewScale = 0.9f
             },
@@ -91,7 +91,7 @@ public static class PowerCatalog
                 description = "Arrows fall and spike traps erupt across the area.",
                 accent = new Color(0.64f, 0.92f, 0.46f, 1f),
                 range = 16f,
-                radius = 3f,
+                radius = 4.5f,
                 cooldown = 4f,
                 previewScale = 0.92f
             }
