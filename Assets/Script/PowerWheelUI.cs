@@ -1,6 +1,10 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 /// <summary>
 /// Builds the runtime HUD "Powers" button and the radial power wheel overlay.
@@ -616,12 +620,78 @@ public class PowerWheelUI : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
+    // DESKTOP HOTKEYS
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// E opens/closes the wheel and 1-5 select a power directly. Touch and
+    /// mouse clicks on the existing buttons keep working unchanged.
+    /// </summary>
+    private void HandlePowerHotkeys()
+    {
+        if (IsTyping()) return;
+
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null) return;
+
+        if (keyboard.eKey.wasPressedThisFrame) ToggleWheel();
+
+        if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
+            SelectPowerSlot(0);
+        else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
+            SelectPowerSlot(1);
+        else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
+            SelectPowerSlot(2);
+        else if (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame)
+            SelectPowerSlot(3);
+        else if (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame)
+            SelectPowerSlot(4);
+#else
+        if (Input.GetKeyDown(KeyCode.E)) ToggleWheel();
+
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+            SelectPowerSlot(0);
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
+            SelectPowerSlot(1);
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
+            SelectPowerSlot(2);
+        else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4))
+            SelectPowerSlot(3);
+        else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5))
+            SelectPowerSlot(4);
+#endif
+    }
+
+    private void SelectPowerSlot(int index)
+    {
+        if (controller == null || index < 0 || index >= PowerCatalog.All.Length) return;
+        if (!CanOpenWheel()) return;
+
+        controller.TogglePower(PowerCatalog.All[index].type);
+        CloseWheel();
+    }
+
+    private static bool IsTyping()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null || eventSystem.currentSelectedGameObject == null)
+            return false;
+
+        GameObject selected = eventSystem.currentSelectedGameObject;
+        return selected.GetComponent<TMP_InputField>() != null ||
+               selected.GetComponent<InputField>() != null;
+    }
+
+    // ------------------------------------------------------------------
     // UPDATE
     // ------------------------------------------------------------------
 
     void Update()
     {
         if (controller == null) return;
+
+        HandlePowerHotkeys();
 
         if (wheelOpen)
         {

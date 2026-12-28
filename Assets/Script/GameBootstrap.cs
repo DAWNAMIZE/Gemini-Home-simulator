@@ -87,6 +87,8 @@ public class GameBootstrap : MonoBehaviour
             : inventory.gameObject;
         if (grappleHost.GetComponent<PlayerGrapple>() == null)
             grappleHost.AddComponent<PlayerGrapple>();
+        if (grappleHost.GetComponent<PCInputController>() == null)
+            grappleHost.AddComponent<PCInputController>();
 
         WeaponHUD.GetOrCreate();
         SlotActionUI.GetOrCreate();

@@ -112,6 +112,7 @@ public class MobilePlayerController : MonoBehaviour
     private CharacterController controller;
     private Camera playerCamera;
     private float baseFieldOfView = 60f;
+    private const float ReferenceAspect = 16f / 9f;
     private float recoilPitch;
     private float recoilYaw;
     private float recoilFov;
@@ -186,7 +187,10 @@ public class MobilePlayerController : MonoBehaviour
             playerCamera = cameraHolder != null ? cameraHolder.GetComponent<Camera>() : GetComponentInChildren<Camera>();
 
         if (playerCamera != null)
+        {
             baseFieldOfView = playerCamera.fieldOfView;
+            playerCamera.fieldOfView = GetAdaptedBaseFieldOfView();
+        }
 
         targetYaw = smoothedYaw = transform.eulerAngles.y;
         smoothedPitch = xRotation;
@@ -617,13 +621,31 @@ public class MobilePlayerController : MonoBehaviour
         dashShakeYaw = Mathf.Sin(phase * 0.55f + 1.3f) * strength * 0.25f;
     }
 
+    /// <summary>
+    /// Keeps the horizontal view consistent on screens narrower than 16:9
+    /// (16:10, 3:2 and 4:3 tablets). Unity's fieldOfView is vertical, so on
+    /// narrower aspect ratios the vertical FOV is widened just enough to
+    /// preserve the 16:9 horizontal coverage. Wider screens keep the authored
+    /// vertical FOV and simply reveal more to the sides.
+    /// </summary>
+    private float GetAdaptedBaseFieldOfView()
+    {
+        float aspect = Screen.width / (float)Mathf.Max(1, Screen.height);
+        if (aspect <= 0.01f || aspect >= ReferenceAspect - 0.001f)
+            return baseFieldOfView;
+
+        float halfHorizontal = Mathf.Atan(Mathf.Tan(baseFieldOfView * 0.5f * Mathf.Deg2Rad) * ReferenceAspect);
+        float adapted = Mathf.Atan(Mathf.Tan(halfHorizontal) / aspect) * 2f * Mathf.Rad2Deg;
+        return Mathf.Clamp(adapted, baseFieldOfView, 100f);
+    }
+
     private void UpdateCameraFov(float deltaTime)
     {
         if (playerCamera == null) return;
 
         dashFov = Mathf.Lerp(
             dashFov, 0f, 1f - Mathf.Exp(-dashFovReturnSpeed * deltaTime));
-        playerCamera.fieldOfView = baseFieldOfView + dashFov - recoilFov;
+        playerCamera.fieldOfView = GetAdaptedBaseFieldOfView() + dashFov - recoilFov;
     }
 
     public void Interact()

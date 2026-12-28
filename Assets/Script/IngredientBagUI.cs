@@ -237,8 +237,9 @@ public class IngredientBagUI : MonoBehaviour
         // sits in the lower-left HUD. Hide it so it cannot overlap the bag.
         if (Application.isPlaying)
         {
-            GameObject legacyInventory = GameObject.Find("Canvas/MobileControls/Inventory");
-            if (legacyInventory != null) legacyInventory.SetActive(false);
+            Transform hudRoot = RuntimeUI.FindMainHudRoot();
+            Transform legacyInventory = hudRoot != null ? hudRoot.Find("Inventory") : null;
+            if (legacyInventory != null) legacyInventory.gameObject.SetActive(false);
         }
 
         if (TryBindExistingUI())

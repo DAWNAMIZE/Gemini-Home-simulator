@@ -192,7 +192,8 @@ public class BackpackUIManager : MonoBehaviour
     {
         if (!buildRuntimeHotbar || runtimeHotbarBuilt) return;
 
-        Transform mobile = transform.Find("MobileControls");
+        Transform mobile = RuntimeUI.FindMainHudRoot();
+        if (mobile == null) mobile = transform.Find("MobileControls");
         if (mobile == null) return;
 
         runtimeHotbarBuilt = true;

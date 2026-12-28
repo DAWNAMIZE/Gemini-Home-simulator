@@ -37,6 +37,7 @@ public static class RuntimeUI
         root.localScale = Vector3.one;
 
         EnsureEventSystem();
+        AdaptiveCanvas.Attach(canvasGo);
         return canvas;
     }
 
@@ -94,6 +95,27 @@ public static class RuntimeUI
         for (int i = 0; i < parent.childCount; i++)
         {
             Transform found = FindDeepChild(parent.GetChild(i), childName);
+            if (found != null) return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the MobileControls HUD root, wherever it currently lives in the
+    /// canvas hierarchy (directly under the canvas or inside its SafeArea).
+    /// </summary>
+    public static Transform FindMainHudRoot()
+    {
+        GameObject hud = GameObject.Find("MobileControls");
+        if (hud != null) return hud.transform;
+
+        Canvas[] canvases = Object.FindObjectsByType<Canvas>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < canvases.Length; i++)
+        {
+            if (canvases[i] == null || canvases[i].name != "Canvas") continue;
+            Transform found = FindDeepChild(canvases[i].transform, "MobileControls");
             if (found != null) return found;
         }
 

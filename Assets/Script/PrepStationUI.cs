@@ -134,6 +134,8 @@ public class PrepStationUI : MonoBehaviour
                 canvasRt.offsetMax = Vector2.zero;
                 canvasRt.pivot = new Vector2(0.5f, 0.5f);
             }
+
+            AdaptiveCanvas.Attach(canvas);
         }
 
         if (uiPanel != null)

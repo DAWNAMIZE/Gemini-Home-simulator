@@ -1248,8 +1248,9 @@ public class PlayerInventory : MonoBehaviour
 
         if (ui.dropButton == null)
         {
-            GameObject found = GameObject.Find("Canvas/MobileControls/DropButton");
-            if (found != null) ui.dropButton = found;
+            Transform hudRoot = RuntimeUI.FindMainHudRoot();
+            Transform drop = hudRoot != null ? hudRoot.Find("DropButton") : null;
+            if (drop != null) ui.dropButton = drop.gameObject;
         }
 
         if (ui.dropButton != null) ui.dropButton.SetActive(visible);

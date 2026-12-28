@@ -1,15 +1,13 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 /// <summary>
 /// Drives the grapple-orb traversal tool for the player.
 /// - Raycasts from the crosshair (with a little aim assist) to find a GrapplePoint in range.
 /// - Shows a glowing hook button in the same spot as the mobile Interact button while one is targeted.
-/// - Pressing the hook (or pressing E) fires a rope and pulls the player toward the orb.
+/// - Pressing the hook (mobile tap) or left-clicking the orb (desktop) fires a rope
+///   and pulls the player toward the orb.
 /// - Keeping the hook held until the pull arrives flings the player straight
 ///   through the orb and out the other side, like a slingshot. Letting go
 ///   mid-pull simply finishes the pull.
@@ -173,9 +171,6 @@ public class PlayerGrapple : MonoBehaviour
         else
         {
             UpdateTargeting();
-
-            if (GrappleKeyPressed() && currentTarget != null)
-                BeginGrapple(currentTarget);
         }
 
         UpdateHookIcon();
@@ -320,11 +315,6 @@ public class PlayerGrapple : MonoBehaviour
             ReleaseGrapple(true, 1f);
             return;
         }
-        if (GrappleKeyPressed())
-        {
-            ReleaseGrapple(false, 1f);
-            return;
-        }
 
         Vector3 anchor = activePoint.AnchorPosition;
         Vector3 chest = transform.position + Vector3.up * 1.0f;
@@ -333,9 +323,10 @@ public class PlayerGrapple : MonoBehaviour
 
         if (chestDistance <= arriveDistance)
         {
-            // Still holding the hook when the pull lands? Carry the momentum
-            // straight through the orb and out the other side instead.
-            if (hookHeld || GrappleKeyHeld())
+            // Still holding the hook (mobile press or desktop left click) when
+            // the pull lands? Carry the momentum straight through the orb and
+            // out the other side instead.
+            if (hookHeld)
             {
                 ReleaseHoldSlingshot();
                 return;
@@ -466,24 +457,26 @@ public class PlayerGrapple : MonoBehaviour
         return inputManager.JumpPressed || inputManager.DashPressed;
     }
 
-    private bool GrappleKeyPressed()
+    /// <summary>
+    /// Starts a grapple from the desktop left-click button. The click is
+    /// treated like holding the mobile hook: keeping it held until arrival
+    /// gives the pass-through slingshot, releasing early gives a normal pull.
+    /// </summary>
+    public bool BeginGrappleFromClick()
     {
-#if ENABLE_INPUT_SYSTEM
-        Keyboard keyboard = Keyboard.current;
-        return keyboard != null && keyboard.eKey.wasPressedThisFrame;
-#else
-        return Input.GetKeyDown(KeyCode.E);
-#endif
+        if (isGrappling || currentTarget == null) return false;
+
+        hookHeld = true;
+        suppressHookUntilRelease = false;
+        BeginGrapple(currentTarget, true);
+        return true;
     }
 
-    private bool GrappleKeyHeld()
+    /// <summary>Clears the held-hook state when the desktop mouse button is released.</summary>
+    public void ReleaseClickHold()
     {
-#if ENABLE_INPUT_SYSTEM
-        Keyboard keyboard = Keyboard.current;
-        return keyboard != null && keyboard.eKey.isPressed;
-#else
-        return Input.GetKey(KeyCode.E);
-#endif
+        hookHeld = false;
+        suppressHookUntilRelease = false;
     }
 
     // ------------------------------------------------------------------

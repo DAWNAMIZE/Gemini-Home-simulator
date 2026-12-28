@@ -282,10 +282,16 @@ public class MobileInputManager : MonoBehaviour
 
     void Update()
     {
+        Vector2 touchMove = Vector2.zero;
         if (screenTouch != null)
-            MoveInput = screenTouch.MoveInput;
+            touchMove = screenTouch.MoveInput;
         else if (moveJoystick)
-            MoveInput = new Vector2(moveJoystick.Horizontal(), moveJoystick.Vertical());
+            touchMove = new Vector2(moveJoystick.Horizontal(), moveJoystick.Vertical());
+
+        // Desktop testing: WASD adds to (or overrides) the touch stick without
+        // changing how the on-screen controls behave on mobile.
+        Vector2 keyboardMove = ReadKeyboardMoveInput();
+        MoveInput = Vector2.ClampMagnitude(touchMove + keyboardMove, 1f);
 
         if (screenTouchLook != null)
             LookInput = screenTouchLook.LookInput;
@@ -297,6 +303,37 @@ public class MobileInputManager : MonoBehaviour
 
         HandleKeyboardInput();
         UpdateDashButtonState();
+    }
+
+    /// <summary>W/A/S/D movement for testing on desktop keyboards.</summary>
+    private Vector2 ReadKeyboardMoveInput()
+    {
+        if (IsTyping()) return Vector2.zero;
+
+        // The phone panel and tutorial overlay hide the HUD and cover the
+        // touch controls; pause WASD while either is open for the same
+        // behavior on desktop.
+        PhoneUIManager ui = phoneUIManager != null ? phoneUIManager : PhoneUIManager.instance;
+        if (ui != null)
+        {
+            if (ui.playerPhonePanel != null && ui.playerPhonePanel.activeInHierarchy)
+                return Vector2.zero;
+            if (ui.tutorialPanel != null && ui.tutorialPanel.activeInHierarchy)
+                return Vector2.zero;
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null) return Vector2.zero;
+
+        float x = (keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f);
+        float y = (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f);
+        return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+#else
+        float x = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
+        float y = (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f);
+        return Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+#endif
     }
 
     void LateUpdate()

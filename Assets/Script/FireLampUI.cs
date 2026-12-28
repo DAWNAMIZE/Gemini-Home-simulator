@@ -96,8 +96,8 @@ public class FireLampUI : MonoBehaviour
 
         if (hud == null)
         {
-            GameObject found = GameObject.Find("Canvas/MobileControls");
-            if (found != null) hud = found;
+            Transform found = RuntimeUI.FindMainHudRoot();
+            if (found != null) hud = found.gameObject;
         }
 
         if (hud == null) return null;

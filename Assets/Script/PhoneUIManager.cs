@@ -110,7 +110,14 @@ public class PhoneUIManager : MonoBehaviour
         if (instance == null) instance = this;
         else Destroy(gameObject);
 
-        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        // Follow the device's landscape orientation (both sides allowed in
+        // Player Settings) so tablets and phones with either natural
+        // orientation stay upright, while portrait stays locked out.
+        Screen.orientation = ScreenOrientation.AutoRotation;
+        Screen.autorotateToPortrait = false;
+        Screen.autorotateToPortraitUpsideDown = false;
+        Screen.autorotateToLandscapeLeft = true;
+        Screen.autorotateToLandscapeRight = true;
 
         CacheSurvivalUI();
         CacheSceneSystems();
@@ -133,6 +140,7 @@ public class PhoneUIManager : MonoBehaviour
         if (crosshair == null)
         {
             Transform found = transform.Find("Crosshair");
+            if (found == null) found = RuntimeUI.FindDeepChild(transform, "Crosshair");
             if (found != null) crosshair = found.gameObject;
         }
 

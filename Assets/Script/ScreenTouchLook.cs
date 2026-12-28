@@ -8,8 +8,9 @@ using UnityEngine.InputSystem.Controls;
 
 /// <summary>
 /// Replaces the on-screen look joystick. Drag anywhere on the right side of the
-/// screen to look around; UI buttons are ignored. Mouse drag works the same way
-/// in the editor for quick testing.
+/// screen to look around; UI buttons are ignored. For desktop testing, hold the
+/// right mouse button and drag anywhere off the UI to look (left click is kept
+/// free for the desktop action button).
 /// Uses the Input System package when active, with a legacy fallback.
 /// </summary>
 [DefaultExecutionOrder(-100)]
@@ -145,18 +146,19 @@ public class ScreenTouchLook : MonoBehaviour
 
         Vector2 position = mouse.position.ReadValue();
 
-        if (mouse.leftButton.wasPressedThisFrame &&
-            !IsOverUI(position) &&
-            IsLookSide(position))
+        // Desktop look: hold the right mouse button and drag anywhere off the
+        // UI so the left button stays free for interact / strike / grapple.
+        if (mouse.rightButton.wasPressedThisFrame &&
+            !IsOverUI(position))
         {
             mouseDragging = true;
             mouseOrigin = position;
         }
 
-        if (mouseDragging && mouse.leftButton.isPressed)
+        if (mouseDragging && mouse.rightButton.isPressed)
             lookTarget = CalculateLook(position, mouseOrigin);
 
-        if (mouseDragging && mouse.leftButton.wasReleasedThisFrame)
+        if (mouseDragging && mouse.rightButton.wasReleasedThisFrame)
         {
             mouseDragging = false;
             lookTarget = Vector2.zero;
@@ -222,18 +224,17 @@ public class ScreenTouchLook : MonoBehaviour
     {
         Vector2 position = Input.mousePosition;
 
-        if (Input.GetMouseButtonDown(0) &&
-            !IsOverUI(position) &&
-            IsLookSide(position))
+        if (Input.GetMouseButtonDown(1) &&
+            !IsOverUI(position))
         {
             mouseDragging = true;
             mouseOrigin = position;
         }
 
-        if (mouseDragging && Input.GetMouseButton(0))
+        if (mouseDragging && Input.GetMouseButton(1))
             lookTarget = CalculateLook(position, mouseOrigin);
 
-        if (mouseDragging && Input.GetMouseButtonUp(0))
+        if (mouseDragging && Input.GetMouseButtonUp(1))
         {
             mouseDragging = false;
             lookTarget = Vector2.zero;
