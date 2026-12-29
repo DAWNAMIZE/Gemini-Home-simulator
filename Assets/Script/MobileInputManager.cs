@@ -31,6 +31,8 @@ public class MobileInputManager : MonoBehaviour
     [Header("Runtime Values")]
     [HideInInspector] public Vector2 MoveInput;
     [HideInInspector] public Vector2 LookInput;
+    [Tooltip("Direct PC mouse-look rotation in degrees for this frame.")]
+    [HideInInspector] public Vector2 LookDeltaInput;
     [HideInInspector] public bool InteractPressed;
     [HideInInspector] public bool InteractHeld;
     [HideInInspector] public bool JumpPressed;
@@ -288,11 +290,12 @@ public class MobileInputManager : MonoBehaviour
         else if (moveJoystick)
             touchMove = new Vector2(moveJoystick.Horizontal(), moveJoystick.Vertical());
 
-        // Desktop testing: WASD adds to (or overrides) the touch stick without
-        // changing how the on-screen controls behave on mobile.
+        // Desktop PC scheme: WASD adds to the touch stick without changing how
+        // the on-screen controls behave on mobile. Android builds skip it.
         Vector2 keyboardMove = ReadKeyboardMoveInput();
         MoveInput = Vector2.ClampMagnitude(touchMove + keyboardMove, 1f);
 
+        LookDeltaInput = screenTouchLook != null ? screenTouchLook.PcLookDelta : Vector2.zero;
         if (screenTouchLook != null)
             LookInput = screenTouchLook.LookInput;
         else if (lookJoystick)
@@ -305,22 +308,11 @@ public class MobileInputManager : MonoBehaviour
         UpdateDashButtonState();
     }
 
-    /// <summary>W/A/S/D movement for testing on desktop keyboards.</summary>
+    /// <summary>W/A/S/D movement for the desktop PC control scheme.</summary>
     private Vector2 ReadKeyboardMoveInput()
     {
-        if (IsTyping()) return Vector2.zero;
-
-        // The phone panel and tutorial overlay hide the HUD and cover the
-        // touch controls; pause WASD while either is open for the same
-        // behavior on desktop.
-        PhoneUIManager ui = phoneUIManager != null ? phoneUIManager : PhoneUIManager.instance;
-        if (ui != null)
-        {
-            if (ui.playerPhonePanel != null && ui.playerPhonePanel.activeInHierarchy)
-                return Vector2.zero;
-            if (ui.tutorialPanel != null && ui.tutorialPanel.activeInHierarchy)
-                return Vector2.zero;
-        }
+        if (!ControlScheme.IsPcMode) return Vector2.zero;
+        if (ControlScheme.IsPcInputBlocked()) return Vector2.zero;
 
 #if ENABLE_INPUT_SYSTEM
         Keyboard keyboard = Keyboard.current;
@@ -345,7 +337,10 @@ public class MobileInputManager : MonoBehaviour
 
     private void HandleKeyboardInput()
     {
-        if (IsTyping()) return;
+        // Keyboard/gamepad shortcuts belong to the desktop PC scheme only.
+        // Touch HUD buttons call the click handlers directly on Android.
+        if (!ControlScheme.IsPcMode) return;
+        if (ControlScheme.IsPcInputBlocked()) return;
 
 #if ENABLE_INPUT_SYSTEM
         Keyboard keyboard = Keyboard.current;
@@ -371,17 +366,6 @@ public class MobileInputManager : MonoBehaviour
             Input.GetKeyDown(KeyCode.RightShift))
             DashPressed = true;
 #endif
-    }
-
-    private bool IsTyping()
-    {
-        EventSystem eventSystem = EventSystem.current;
-        if (eventSystem == null || eventSystem.currentSelectedGameObject == null)
-            return false;
-
-        GameObject selected = eventSystem.currentSelectedGameObject;
-        return selected.GetComponent<TMP_InputField>() != null ||
-               selected.GetComponent<InputField>() != null;
     }
 
     private void UpdateDashButtonState()

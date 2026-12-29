@@ -230,6 +230,7 @@ public class PhoneUIManager : MonoBehaviour
         {
             if (input.MoveInput.sqrMagnitude > 0.01f) return true;
             if (input.LookInput.sqrMagnitude > 0.01f) return true;
+            if (input.LookDeltaInput.sqrMagnitude > 0.01f) return true;
             if (input.InteractPressed || input.InteractHeld ||
                 input.JumpPressed || input.CrouchToggled)
                 return true;

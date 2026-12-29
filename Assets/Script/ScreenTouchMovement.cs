@@ -7,10 +7,11 @@ using UnityEngine.InputSystem.Controls;
 #endif
 
 /// <summary>
-/// Replaces the on-screen movement joystick. Drag anywhere on the left side of
-/// the screen to move; UI buttons and the look joystick are ignored.
-/// Desktop testing uses W/A/S/D in MobileInputManager instead of mouse drag,
-/// leaving the mouse free for the left-click actions.
+/// Replaces the on-screen movement joystick. On touch devices, drag anywhere
+/// on the left side of the screen to move; UI buttons and the look joystick
+/// are ignored. On desktop PC mode movement uses W/A/S/D in MobileInputManager;
+/// in desktop Mobile mode (L on PC) holding the left mouse button and dragging
+/// on the left half emulates a finger. Android builds use real touches only.
 /// Uses the Input System package when active, with a legacy fallback.
 /// </summary>
 [DefaultExecutionOrder(-100)]
@@ -34,6 +35,9 @@ public class ScreenTouchMovement : MonoBehaviour
     private int moveFingerId = -1;
     private Vector2 moveOrigin;
     private Vector2 moveTarget;
+
+    private bool mouseDragging;
+    private Vector2 mouseOrigin;
 
     private readonly List<RaycastResult> uiHits = new List<RaycastResult>();
     private PointerEventData uiPointerData;
@@ -62,13 +66,25 @@ public class ScreenTouchMovement : MonoBehaviour
         Touchscreen touchscreen = Touchscreen.current;
         if (touchscreen != null && HasActiveTouch(touchscreen))
         {
+            mouseDragging = false;
             HandleTouches(touchscreen);
             return;
         }
 
-        // No active touch: movement comes from WASD (MobileInputManager), so
-        // never treat a mouse drag as the movement stick.
-        moveFingerId = -1;
+        if (moveFingerId != -1 || mouseDragging)
+        {
+            moveFingerId = -1;
+            mouseDragging = false;
+            moveTarget = Vector2.zero;
+        }
+
+        if (ControlScheme.UsesDesktopTouchSimulation)
+        {
+            HandleMouseAsTouch(Mouse.current);
+            return;
+        }
+
+        // PC scheme uses WASD, Android/iOS use touches only.
         moveTarget = Vector2.zero;
     }
 
@@ -131,16 +147,62 @@ public class ScreenTouchMovement : MonoBehaviour
         }
     }
 
+    /// <summary>Desktop Mobile scheme: left-button drag emulates a finger.</summary>
+    private void HandleMouseAsTouch(Mouse mouse)
+    {
+        if (mouse == null)
+        {
+            mouseDragging = false;
+            moveTarget = Vector2.zero;
+            return;
+        }
+
+        Vector2 position = mouse.position.ReadValue();
+
+        if (mouse.leftButton.wasPressedThisFrame &&
+            !IsOverUI(position) &&
+            IsMovementSide(position))
+        {
+            mouseDragging = true;
+            mouseOrigin = position;
+            moveTarget = Vector2.zero;
+        }
+
+        if (!mouseDragging) return;
+
+        if (mouse.leftButton.isPressed)
+        {
+            moveTarget = CalculateMove(position, mouseOrigin);
+        }
+        else
+        {
+            mouseDragging = false;
+            moveTarget = Vector2.zero;
+        }
+    }
 #else
     private void ReadLegacyInput()
     {
         if (Input.touchCount > 0)
         {
+            mouseDragging = false;
             HandleLegacyTouches();
             return;
         }
 
-        moveFingerId = -1;
+        if (moveFingerId != -1 || mouseDragging)
+        {
+            moveFingerId = -1;
+            mouseDragging = false;
+            moveTarget = Vector2.zero;
+        }
+
+        if (ControlScheme.UsesDesktopTouchSimulation)
+        {
+            HandleLegacyMouseAsTouch();
+            return;
+        }
+
         moveTarget = Vector2.zero;
     }
 
@@ -187,6 +249,31 @@ public class ScreenTouchMovement : MonoBehaviour
         }
     }
 
+    private void HandleLegacyMouseAsTouch()
+    {
+        Vector2 position = Input.mousePosition;
+
+        if (Input.GetMouseButtonDown(0) &&
+            !IsOverUI(position) &&
+            IsMovementSide(position))
+        {
+            mouseDragging = true;
+            mouseOrigin = position;
+            moveTarget = Vector2.zero;
+        }
+
+        if (!mouseDragging) return;
+
+        if (Input.GetMouseButton(0))
+        {
+            moveTarget = CalculateMove(position, mouseOrigin);
+        }
+        else
+        {
+            mouseDragging = false;
+            moveTarget = Vector2.zero;
+        }
+    }
 #endif
 
     private Vector2 CalculateMove(Vector2 position, Vector2 origin)
@@ -220,6 +307,7 @@ public class ScreenTouchMovement : MonoBehaviour
     private void OnDisable()
     {
         moveFingerId = -1;
+        mouseDragging = false;
         moveTarget = Vector2.zero;
         MoveInput = Vector2.zero;
     }

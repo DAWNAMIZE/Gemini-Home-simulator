@@ -6,9 +6,11 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// Desktop testing controls layered on top of the mobile/touch controls.
-/// - W/A/S/D move (read by MobileInputManager)
-/// - Hold right mouse button + drag anywhere off the UI to look around
+/// Desktop (PC scheme) controls layered on top of the mobile/touch controls.
+/// Only runs while ControlScheme.IsPcMode; pressing L on PC switches back to
+/// the mobile touch controls, and Android builds never enter this mode.
+/// - W/A/S/D move (MobileInputManager)
+/// - Mouse movement turns the camera (ScreenTouchLook)
 /// - Left click is context sensitive, matching the mobile buttons:
 ///     armed power -> STRIKE, targeted grapple orb -> grapple,
 ///     otherwise -> interact
@@ -19,16 +21,12 @@ using UnityEngine.InputSystem;
 [DisallowMultipleComponent]
 public class PCInputController : MonoBehaviour
 {
-    private PhoneUIManager phoneUI;
-    private PowerWheelUI wheelUI;
     private PlayerGrapple grapple;
     private bool holdingGrapple;
 
     private EventSystem pointerEventSystem;
     private PointerEventData pointerData;
     private readonly List<RaycastResult> uiHits = new List<RaycastResult>();
-    public static int DebugUpdateCount;
-    public static string DebugLog = "";
 
     private void Start()
     {
@@ -37,21 +35,21 @@ public class PCInputController : MonoBehaviour
 
     private void Update()
     {
-        DebugUpdateCount++;
-        bool held = PrimaryHeld();
-        if (holdingGrapple && !held)
+        if (!ControlScheme.IsPcMode)
         {
-            holdingGrapple = false;
-            if (grapple != null) grapple.ReleaseClickHold();
+            CancelHeldInput();
+            return;
         }
+
+        bool held = PrimaryHeld();
+        if (holdingGrapple && (!held || ControlScheme.IsPcInputBlocked()))
+            CancelHeldInput();
 
         if (!PrimaryPressedThisFrame()) return;
 
         ResolveReferences();
-        bool debugBlocked = IsGameplayBlocked();
-        PowerController debugPower = PowerController.instance;
-        DebugLog = "t=" + Time.frameCount + " held=" + held + " ptr=" + PointerPosition() + " blocked=" + debugBlocked + " armed=" + (debugPower != null && debugPower.IsArmed) + " wheel=" + (wheelUI != null && wheelUI.IsOpen) + " ts=" + Time.timeScale;
-        if (debugBlocked) return;
+        if (ControlScheme.IsPcInputBlocked()) return;
+        if (IsPointerOverUI()) return;
 
         // 1. A power is armed: left click is STRIKE (same as the HUD button).
         PowerController power = PowerController.instance;
@@ -61,7 +59,14 @@ public class PCInputController : MonoBehaviour
             return;
         }
 
-        // 2. Aiming at a grapple orb: left click fires the hook. Holding the
+        // 2. Holding the dish a nearby customer ordered: left click serves it,
+        //    matching the on-screen SERVE prompt without needing to aim at
+        //    the tray or free the cursor.
+        ServeUI serve = ServeUI.instance;
+        if (serve != null && serve.CanServeHeldDish && serve.TryServeHeldDish())
+            return;
+
+        // 3. Aiming at a grapple orb: left click fires the hook. Holding the
         //    button keeps the hook held for the pass-through slingshot.
         if (grapple != null)
         {
@@ -79,18 +84,25 @@ public class PCInputController : MonoBehaviour
             }
         }
 
-        // 3. Otherwise left click interacts with whatever the crosshair hits.
+        // 4. Otherwise left click interacts with whatever the crosshair hits.
         TriggerInteract();
+    }
+
+    /// <summary>Releases any desktop click-hold, e.g. when switching to mobile mode.</summary>
+    public void CancelHeldInput()
+    {
+        if (!holdingGrapple) return;
+
+        holdingGrapple = false;
+        if (grapple == null) ResolveReferences();
+        if (grapple != null) grapple.ReleaseClickHold();
     }
 
     private void ResolveReferences()
     {
-        if (phoneUI == null) phoneUI = PhoneUIManager.instance;
         if (grapple == null) grapple = GetComponent<PlayerGrapple>();
         if (grapple == null)
             grapple = Object.FindFirstObjectByType<PlayerGrapple>(FindObjectsInactive.Include);
-        if (wheelUI == null)
-            wheelUI = Object.FindFirstObjectByType<PowerWheelUI>(FindObjectsInactive.Include);
     }
 
     private void TriggerInteract()
@@ -98,36 +110,14 @@ public class PCInputController : MonoBehaviour
         MobilePlayerController player = MobilePlayerController.instance;
         if (player == null)
             player = Object.FindFirstObjectByType<MobilePlayerController>();
-        DebugLog += " | TI player=" + (player != null ? player.name + " active=" + player.gameObject.activeInHierarchy : "null") + " t=" + Time.frameCount;
-        if (player != null)
-        {
-            player.Interact();
-            PowerController afterPower = PowerController.instance;
-            DebugLog += " | after cd=" + (afterPower != null ? afterPower.GetCooldownRemaining(PowerType.ThunderLightning).ToString("0.00") : "nopower");
-        }
-    }
-
-    private bool IsGameplayBlocked()
-    {
-        if (Time.timeScale <= 0f) return true;
-        if (PlayerVitals.instance != null && PlayerVitals.instance.isDead) return true;
-        if (PauseMenuUI.instance != null && PauseMenuUI.instance.IsPaused) return true;
-
-        if (phoneUI != null)
-        {
-            if (phoneUI.playerPhonePanel != null && phoneUI.playerPhonePanel.activeInHierarchy)
-                return true;
-            if (phoneUI.tutorialPanel != null && phoneUI.tutorialPanel.activeInHierarchy)
-                return true;
-        }
-
-        if (wheelUI != null && wheelUI.IsOpen) return true;
-        if (IsPointerOverUI()) return true;
-        return false;
+        if (player != null) player.Interact();
     }
 
     private bool IsPointerOverUI()
     {
+        // While the cursor is captured there is no free pointer to click UI.
+        if (Cursor.lockState == CursorLockMode.Locked) return false;
+
         EventSystem eventSystem = EventSystem.current;
         if (eventSystem == null) return false;
 

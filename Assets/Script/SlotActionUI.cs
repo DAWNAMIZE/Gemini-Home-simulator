@@ -10,6 +10,8 @@ public class SlotActionUI : MonoBehaviour
 {
     public static SlotActionUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     public int activeIndex = -1;
 
     private GameObject panel;

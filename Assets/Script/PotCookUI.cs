@@ -14,6 +14,8 @@ public class PotCookUI : MonoBehaviour
 {
     public static PotCookUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private sealed class IngredientSlot
     {
         public int Index;

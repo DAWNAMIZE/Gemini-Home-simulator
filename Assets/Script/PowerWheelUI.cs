@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 #if ENABLE_INPUT_SYSTEM
@@ -53,7 +52,14 @@ public class PowerWheelUI : MonoBehaviour
     private float openTime;
     private bool initialized;
 
+    public static PowerWheelUI instance;
+
     public bool IsOpen { get { return wheelOpen; } }
+
+    void Awake()
+    {
+        instance = this;
+    }
 
     public void Initialize(PowerController powerController, PhoneUIManager ui)
     {
@@ -86,6 +92,7 @@ public class PowerWheelUI : MonoBehaviour
 
     void OnDestroy()
     {
+        if (instance == this) instance = null;
         Shutdown();
     }
 
@@ -492,6 +499,7 @@ public class PowerWheelUI : MonoBehaviour
     private bool CanOpenWheel()
     {
         if (controller == null) return false;
+        if (ControlScheme.IsBlockingUiOpen()) return false;
         if (PlayerVitals.instance != null && PlayerVitals.instance.isDead) return false;
         if (PauseMenuUI.instance != null && PauseMenuUI.instance.IsPaused) return false;
         if (phoneUI == null) return false;
@@ -624,12 +632,15 @@ public class PowerWheelUI : MonoBehaviour
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// E opens/closes the wheel and 1-5 select a power directly. Touch and
-    /// mouse clicks on the existing buttons keep working unchanged.
+    /// E opens/closes the wheel and 1-5 select a power directly. Desktop PC
+    /// scheme only; touch and mouse clicks on the buttons keep working on
+    /// Android and in the desktop Mobile scheme.
     /// </summary>
     private void HandlePowerHotkeys()
     {
-        if (IsTyping()) return;
+        if (!ControlScheme.IsPcMode) return;
+        if (ControlScheme.IsTyping()) return;
+        if (ControlScheme.IsBlockingUiOpen()) return;
 
 #if ENABLE_INPUT_SYSTEM
         Keyboard keyboard = Keyboard.current;
@@ -670,17 +681,6 @@ public class PowerWheelUI : MonoBehaviour
 
         controller.TogglePower(PowerCatalog.All[index].type);
         CloseWheel();
-    }
-
-    private static bool IsTyping()
-    {
-        EventSystem eventSystem = EventSystem.current;
-        if (eventSystem == null || eventSystem.currentSelectedGameObject == null)
-            return false;
-
-        GameObject selected = eventSystem.currentSelectedGameObject;
-        return selected.GetComponent<TMP_InputField>() != null ||
-               selected.GetComponent<InputField>() != null;
     }
 
     // ------------------------------------------------------------------

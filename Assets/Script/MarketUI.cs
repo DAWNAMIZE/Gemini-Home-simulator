@@ -12,6 +12,8 @@ public class MarketUI : MonoBehaviour
 {
     public static MarketUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private sealed class BuyRow
     {
         public IngredientCatalog.Entry Entry;

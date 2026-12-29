@@ -10,6 +10,8 @@ public class IronPressUI : MonoBehaviour
 {
     public static IronPressUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private const float PanelWidth = 560f;
     private const float PanelHeight = 460f;
 

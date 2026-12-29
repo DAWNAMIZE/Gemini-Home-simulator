@@ -14,6 +14,8 @@ public class GroceryUI : MonoBehaviour
 {
     public static GroceryUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private sealed class RecipeRow
     {
         public Recipe Recipe;

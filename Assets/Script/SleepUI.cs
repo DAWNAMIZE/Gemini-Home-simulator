@@ -11,6 +11,8 @@ public class SleepUI : MonoBehaviour
 {
     public static SleepUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private GameObject panel;
     private TMP_Text titleLabel;
     private BedSavePoint activeBed;

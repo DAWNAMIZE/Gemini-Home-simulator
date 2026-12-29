@@ -10,6 +10,8 @@ public class RepairUI : MonoBehaviour
 {
     public static RepairUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private GameObject panel;
     private TMP_Text titleLabel;
     private WindowRepairPoint activeWindow;

@@ -528,24 +528,29 @@ public class MobilePlayerController : MonoBehaviour
     {
         if (cameraHolder == null) return;
 
-        // Reads ONLY from the Right UI Joystick
+        // Touch drags / virtual stick come in as a sustained rate; PC mouse
+        // look arrives as an already-scaled per-frame rotation in degrees.
         Vector2 lookInput = Vector2.zero;
+        Vector2 lookDelta = Vector2.zero;
         if (inputManager != null)
         {
             lookInput = inputManager.LookInput;
+            lookDelta = inputManager.LookDeltaInput;
         }
 
         // Smooth joystick look input
         currentLookDelta = Vector2.SmoothDamp(
             currentLookDelta, lookInput, ref lookVelocity, lookSmoothTime);
 
+        float deltaTime = Time.deltaTime;
+
         // Vertical look (Camera pitch)
-        xRotation -= currentLookDelta.y * lookSensitivity * Time.deltaTime;
+        xRotation -= currentLookDelta.y * lookSensitivity * deltaTime + lookDelta.y;
         xRotation = Mathf.Clamp(xRotation, -maxLookAngle, maxLookAngle);
 
         // Horizontal look (Player body yaw). Keep a target yaw and ease the
         // body toward it so quick drags do not snap the whole character.
-        targetYaw += currentLookDelta.x * lookSensitivity * Time.deltaTime;
+        targetYaw += currentLookDelta.x * lookSensitivity * deltaTime + lookDelta.x;
 
         // Snap back if another system teleported or turned the player.
         float bodyYaw = transform.eulerAngles.y;
@@ -557,6 +562,9 @@ public class MobilePlayerController : MonoBehaviour
         }
 
         float smoothTime = Mathf.Max(0.001f, rotationSmoothTime);
+        // PC mouse look should track the hand directly instead of trailing.
+        if (ControlScheme.IsPcMode)
+            smoothTime = Mathf.Min(smoothTime, 0.004f);
         smoothedPitch = Mathf.SmoothDampAngle(
             smoothedPitch, xRotation, ref pitchVelocity,
             smoothTime, Mathf.Infinity, Time.deltaTime);

@@ -11,6 +11,8 @@ public class FoodActionUI : MonoBehaviour
 {
     public static FoodActionUI instance;
 
+    public bool IsOpen => canvasRoot != null && canvasRoot.activeInHierarchy;
+
     public FoodDish currentDish;
 
     private GameObject canvasRoot;

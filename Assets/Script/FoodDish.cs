@@ -163,7 +163,18 @@ public class FoodDish : MonoBehaviour, IInteractable
         SetHeldPhysics(true);
         isHeld = true;
 
-        FoodActionUI.Show(this);
+        // Desktop PC scheme keeps the cursor captured and movement live, so
+        // the touch Eat/Drop/Place popup is replaced by left-click serving.
+        // Mobile (and desktop Mobile scheme) keeps the original popup.
+        if (ControlScheme.IsPcMode)
+        {
+            FoodActionUI.Hide();
+            ToastUI.Show("Holding " + dishName + " - left-click near the customer to serve.");
+        }
+        else
+        {
+            FoodActionUI.Show(this);
+        }
     }
 
     public void Eat()

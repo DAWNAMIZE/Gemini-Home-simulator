@@ -8,6 +8,8 @@ public class PrepStationUI : MonoBehaviour
 {
     public static PrepStationUI instance;
 
+    public bool IsOpen => uiPanel != null && uiPanel.activeInHierarchy;
+
     [Header("Recipe Database")]
     public List<Recipe> allGameRecipes = new List<Recipe>();
 

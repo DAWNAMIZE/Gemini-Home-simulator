@@ -87,7 +87,10 @@ public class GameBootstrap : MonoBehaviour
             : inventory.gameObject;
         if (grappleHost.GetComponent<PlayerGrapple>() == null)
             grappleHost.AddComponent<PlayerGrapple>();
-        if (grappleHost.GetComponent<PCInputController>() == null)
+        // Desktop PC controls are never attached on Android/iOS builds; those
+        // platforms stay on the touch scheme from ControlScheme.
+        if (!ControlScheme.IsMobilePlatform &&
+            grappleHost.GetComponent<PCInputController>() == null)
             grappleHost.AddComponent<PCInputController>();
 
         WeaponHUD.GetOrCreate();

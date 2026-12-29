@@ -12,6 +12,8 @@ public class ArmoryUI : MonoBehaviour
 {
     public static ArmoryUI instance;
 
+    public bool IsOpen => panel != null && panel.activeInHierarchy;
+
     private sealed class BuyRow
     {
         public ArmoryCatalog.Entry Entry;

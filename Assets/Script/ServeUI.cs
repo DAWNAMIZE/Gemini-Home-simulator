@@ -30,6 +30,27 @@ public class ServeUI : MonoBehaviour
     public bool IsShowing =>
         canvas != null && canvas.gameObject.activeSelf && currentTray != null;
 
+    /// <summary>
+    /// True when the player is near a waiting customer and is holding the
+    /// exact dish that customer ordered - the PC left-click serve condition.
+    /// </summary>
+    public bool CanServeHeldDish
+    {
+        get
+        {
+            if (!IsShowing || currentTray == null || currentTray.assignedCustomer == null)
+                return false;
+
+            PlayerInventory inventory = PlayerInventory.instance;
+            FoodDish held = inventory != null ? inventory.HeldFood : null;
+            if (held == null) return false;
+
+            return string.Equals(held.dishName,
+                currentTray.assignedCustomer.requestedDish,
+                StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     void Awake()
     {
         if (instance == null) instance = this;
@@ -111,9 +132,13 @@ public class ServeUI : MonoBehaviour
         if (hintLabel != null)
         {
             if (held == null)
-                hintLabel.text = "Pick up the dish, then tap Serve";
+                hintLabel.text = ControlScheme.IsPcMode
+                    ? "Pick up the dish to serve"
+                    : "Pick up the dish, then tap Serve";
             else if (canServe)
-                hintLabel.text = "Ready to serve";
+                hintLabel.text = ControlScheme.IsPcMode
+                    ? "Left-click to serve"
+                    : "Ready to serve";
             else
                 hintLabel.text = "Holding: " + held.dishName;
         }
@@ -129,10 +154,20 @@ public class ServeUI : MonoBehaviour
 
     private void OnServeClicked()
     {
-        if (currentTray == null) return;
+        TryServeHeldDish();
+    }
 
-        if (currentTray.TryServeHeldDish())
-            Hide();
+    /// <summary>
+    /// Serves the held dish to the nearby waiting customer. Called by the
+    /// on-screen SERVE button and by the desktop PC left-click action.
+    /// </summary>
+    public bool TryServeHeldDish()
+    {
+        if (currentTray == null) return false;
+        if (!currentTray.TryServeHeldDish()) return false;
+
+        Hide();
+        return true;
     }
 
     private void Hide()

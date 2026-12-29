@@ -7,10 +7,14 @@ using UnityEngine.InputSystem.Controls;
 #endif
 
 /// <summary>
-/// Replaces the on-screen look joystick. Drag anywhere on the right side of the
-/// screen to look around; UI buttons are ignored. For desktop testing, hold the
-/// right mouse button and drag anywhere off the UI to look (left click is kept
-/// free for the desktop action button).
+/// Replaces the on-screen look joystick. On touch devices, drag anywhere on
+/// the right side of the screen to look around; UI buttons are ignored.
+/// Desktop PC controls:
+/// - PC scheme (default): moving the mouse turns the camera directly, with no
+///   button held (the cursor is captured during gameplay).
+/// - Mobile scheme (L on PC): holding the left mouse button and dragging on
+///   the right half emulates a finger, so touch look can be tested on desktop.
+/// Android builds always use real touches only.
 /// Uses the Input System package when active, with a legacy fallback.
 /// </summary>
 [DefaultExecutionOrder(-100)]
@@ -28,10 +32,20 @@ public class ScreenTouchLook : MonoBehaviour
     [Tooltip("Only start look drags on the right half of the screen.")]
     public bool rightHalfOnly = true;
 
+    [Header("PC Mouse Look")]
+    [Tooltip("Degrees of camera rotation per pixel of mouse movement in PC mode.")]
+    public float pcMouseSensitivity = 0.12f;
+    [Tooltip("Legacy Input Manager fallback multiplier (only used if the new Input System is disabled).")]
+    public float legacyMouseSensitivity = 1.2f;
+
     [Header("References")]
     public MobileInputManager inputManager;
 
+    /// <summary>Sustained look rate in [-1, 1] from touch drags / virtual stick.</summary>
     public Vector2 LookInput { get; private set; }
+
+    /// <summary>Direct mouse-look rotation in degrees for the current frame (PC scheme only).</summary>
+    public Vector2 PcLookDelta { get; private set; }
 
     private int lookFingerId = -1;
     private Vector2 lookOrigin;
@@ -51,6 +65,7 @@ public class ScreenTouchLook : MonoBehaviour
 
     void Update()
     {
+        PcLookDelta = Vector2.zero;
 #if ENABLE_INPUT_SYSTEM
         ReadInputSystem();
 #else
@@ -73,7 +88,27 @@ public class ScreenTouchLook : MonoBehaviour
             return;
         }
 
-        HandleMouse(Mouse.current);
+        if (lookFingerId != -1 || mouseDragging)
+        {
+            lookFingerId = -1;
+            mouseDragging = false;
+            lookTarget = Vector2.zero;
+        }
+
+        if (ControlScheme.IsPcMode)
+        {
+            ReadPcMouseLook(Mouse.current);
+            return;
+        }
+
+        if (ControlScheme.UsesDesktopTouchSimulation)
+        {
+            HandleMouseAsTouch(Mouse.current);
+            return;
+        }
+
+        // Android/iOS builds: only real touches drive look.
+        lookTarget = Vector2.zero;
     }
 
     private static bool HasActiveTouch(Touchscreen touchscreen)
@@ -135,7 +170,25 @@ public class ScreenTouchLook : MonoBehaviour
         }
     }
 
-    private void HandleMouse(Mouse mouse)
+    /// <summary>PC scheme: raw mouse movement turns the camera, no button needed.</summary>
+    private void ReadPcMouseLook(Mouse mouse)
+    {
+        if (mouse == null) return;
+        if (ControlScheme.IsPcInputBlocked()) return;
+
+        // If the cursor is somehow still free, never steal movement aimed at UI.
+        Vector2 position = mouse.position.ReadValue();
+        if (Cursor.lockState != CursorLockMode.Locked && IsOverUI(position))
+            return;
+
+        Vector2 delta = mouse.delta.ReadValue();
+        if (delta.sqrMagnitude <= 0f) return;
+
+        PcLookDelta = delta * pcMouseSensitivity;
+    }
+
+    /// <summary>Desktop Mobile scheme: left-button drag emulates a finger.</summary>
+    private void HandleMouseAsTouch(Mouse mouse)
     {
         if (mouse == null)
         {
@@ -146,19 +199,22 @@ public class ScreenTouchLook : MonoBehaviour
 
         Vector2 position = mouse.position.ReadValue();
 
-        // Desktop look: hold the right mouse button and drag anywhere off the
-        // UI so the left button stays free for interact / strike / grapple.
-        if (mouse.rightButton.wasPressedThisFrame &&
-            !IsOverUI(position))
+        if (mouse.leftButton.wasPressedThisFrame &&
+            !IsOverUI(position) &&
+            IsLookSide(position))
         {
             mouseDragging = true;
             mouseOrigin = position;
+            lookTarget = Vector2.zero;
         }
 
-        if (mouseDragging && mouse.rightButton.isPressed)
-            lookTarget = CalculateLook(position, mouseOrigin);
+        if (!mouseDragging) return;
 
-        if (mouseDragging && mouse.rightButton.wasReleasedThisFrame)
+        if (mouse.leftButton.isPressed)
+        {
+            lookTarget = CalculateLook(position, mouseOrigin);
+        }
+        else
         {
             mouseDragging = false;
             lookTarget = Vector2.zero;
@@ -174,7 +230,26 @@ public class ScreenTouchLook : MonoBehaviour
             return;
         }
 
-        HandleLegacyMouse();
+        if (lookFingerId != -1 || mouseDragging)
+        {
+            lookFingerId = -1;
+            mouseDragging = false;
+            lookTarget = Vector2.zero;
+        }
+
+        if (ControlScheme.IsPcMode)
+        {
+            ReadLegacyPcMouseLook();
+            return;
+        }
+
+        if (ControlScheme.UsesDesktopTouchSimulation)
+        {
+            HandleLegacyMouseAsTouch();
+            return;
+        }
+
+        lookTarget = Vector2.zero;
     }
 
     private void HandleLegacyTouches()
@@ -220,21 +295,39 @@ public class ScreenTouchLook : MonoBehaviour
         }
     }
 
-    private void HandleLegacyMouse()
+    private void ReadLegacyPcMouseLook()
+    {
+        if (ControlScheme.IsPcInputBlocked()) return;
+
+        Vector2 position = Input.mousePosition;
+        if (Cursor.lockState != CursorLockMode.Locked && IsOverUI(position))
+            return;
+
+        float x = Input.GetAxisRaw("Mouse X") * legacyMouseSensitivity;
+        float y = Input.GetAxisRaw("Mouse Y") * legacyMouseSensitivity;
+        PcLookDelta = new Vector2(x, y);
+    }
+
+    private void HandleLegacyMouseAsTouch()
     {
         Vector2 position = Input.mousePosition;
 
-        if (Input.GetMouseButtonDown(1) &&
-            !IsOverUI(position))
+        if (Input.GetMouseButtonDown(0) &&
+            !IsOverUI(position) &&
+            IsLookSide(position))
         {
             mouseDragging = true;
             mouseOrigin = position;
+            lookTarget = Vector2.zero;
         }
 
-        if (mouseDragging && Input.GetMouseButton(1))
-            lookTarget = CalculateLook(position, mouseOrigin);
+        if (!mouseDragging) return;
 
-        if (mouseDragging && Input.GetMouseButtonUp(1))
+        if (Input.GetMouseButton(0))
+        {
+            lookTarget = CalculateLook(position, mouseOrigin);
+        }
+        else
         {
             mouseDragging = false;
             lookTarget = Vector2.zero;
@@ -276,5 +369,6 @@ public class ScreenTouchLook : MonoBehaviour
         mouseDragging = false;
         lookTarget = Vector2.zero;
         LookInput = Vector2.zero;
+        PcLookDelta = Vector2.zero;
     }
 }
