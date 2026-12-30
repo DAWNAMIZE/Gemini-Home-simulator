@@ -45,7 +45,13 @@ public class WaterWell : MonoBehaviour, IInteractable
 
     private void PlayDrinkSound()
     {
-        if (drinkSound == null) return;
+        if (drinkSound == null)
+        {
+            // Fall back to the shared drinking-water clip on the player.
+            if (MobilePlayerController.instance != null)
+                MobilePlayerController.instance.PlayDrinkWaterSound();
+            return;
+        }
 
         if (drinkAudio == null) drinkAudio = GetComponent<AudioSource>();
         if (drinkAudio == null) drinkAudio = gameObject.AddComponent<AudioSource>();

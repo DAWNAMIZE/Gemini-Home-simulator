@@ -27,6 +27,18 @@ public class PlayerCameraBob : MonoBehaviour
     private bool hasStepped = false;
     private bool walkingLoopActive = false;
     private Vector3 lastPlayerPos;
+    private MobilePlayerController playerController;
+    private CharacterController characterController;
+
+    private bool IsGrounded
+    {
+        get
+        {
+            if (playerController != null) return playerController.IsGrounded;
+            if (characterController != null) return characterController.isGrounded;
+            return true;
+        }
+    }
 
     void Start()
     {
@@ -37,17 +49,15 @@ public class PlayerCameraBob : MonoBehaviour
         if (playerBody != null) 
         {
             lastPlayerPos = playerBody.position;
+            playerController = playerBody.GetComponent<MobilePlayerController>();
+            if (playerController == null)
+                characterController = playerBody.GetComponent<CharacterController>();
 
             // The controller's top speed is usually higher than the old 4.5
             // reference, which pinned the bob at full strength. Match it so
             // walking and sprinting read as different intensities.
-            if (scaleWithPlayerSpeed)
-            {
-                MobilePlayerController controller =
-                    playerBody.GetComponent<MobilePlayerController>();
-                if (controller != null)
-                    referenceSpeed = Mathf.Max(referenceSpeed, controller.maxMoveSpeed);
-            }
+            if (scaleWithPlayerSpeed && playerController != null)
+                referenceSpeed = Mathf.Max(referenceSpeed, playerController.maxMoveSpeed);
         }
     }
 
@@ -82,7 +92,14 @@ public class PlayerCameraBob : MonoBehaviour
             float newY = defaultY + Mathf.Sin(timer) * amplitude;
             transform.localPosition = new Vector3(transform.localPosition.x, newY, transform.localPosition.z);
 
-            if (walkingLoopSound != null)
+            // No walking audio while airborne: jumps, falls and grapple
+            // flights stay silent until the feet are back on the ground.
+            if (!IsGrounded)
+            {
+                StopWalkingLoop();
+                hasStepped = false;
+            }
+            else if (walkingLoopSound != null)
             {
                 UpdateWalkingLoop(intensity);
             }

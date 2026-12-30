@@ -296,6 +296,8 @@ public class PlayerGrapple : MonoBehaviour
 
         point.BeginGrapple();
         playerController.SetExternalMotion(pullVelocity);
+        playerController.PlayGrappleFireSound();
+        playerController.StartGrappleLoop();
         UpdateRopeGeometry();
     }
 
@@ -381,6 +383,12 @@ public class PlayerGrapple : MonoBehaviour
         {
             ropeEndPoint = point.AnchorPosition;
             point.EndGrapple();
+        }
+
+        if (playerController != null)
+        {
+            playerController.StopGrappleLoop();
+            playerController.PlayGrappleReleaseSound();
         }
 
         ropeFading = true;

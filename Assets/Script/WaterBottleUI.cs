@@ -295,6 +295,8 @@ public class WaterBottleUI : MonoBehaviour
 
         vitals.Drink(amount);
         currentWater = Mathf.Max(0f, currentWater - amount);
+        if (MobilePlayerController.instance != null)
+            MobilePlayerController.instance.PlayDrinkWaterSound();
         ToastUI.Show("Drank from your bottle. Thirst +" +
                      Mathf.RoundToInt(amount) + ".");
     }

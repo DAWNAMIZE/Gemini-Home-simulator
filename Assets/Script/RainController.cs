@@ -367,7 +367,8 @@ public class RainController : MonoBehaviour
     {
         if (!enableAudio) return;
 
-        AudioClip clip = BuildRainClip();
+        AudioClip clip = ResolveRainClip();
+        if (clip == null) clip = BuildRainClip();
         if (clip == null) return;
 
         rainAudio = gameObject.AddComponent<AudioSource>();
@@ -379,6 +380,14 @@ public class RainController : MonoBehaviour
         rainAudio.priority = 32;
         rainAudio.bypassEffects = true;
         rainAudio.bypassListenerEffects = true;
+    }
+
+    private static AudioClip ResolveRainClip()
+    {
+        MobilePlayerController playerController = MobilePlayerController.instance;
+        if (playerController == null)
+            playerController = Object.FindFirstObjectByType<MobilePlayerController>();
+        return playerController != null ? playerController.rainSound : null;
     }
 
     private static Texture2D BuildStreakTexture()

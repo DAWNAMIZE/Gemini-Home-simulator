@@ -106,6 +106,28 @@ public class MobilePlayerController : MonoBehaviour
     public AudioClip arrowSpikesPowerSound;
     [Range(0f, 1f)] public float powerVolume = 1f;
 
+    [Header("Rain Audio")]
+    [Tooltip("Optional looping rain clip played by the weather system. Leave empty to use the built-in generated rain loop.")]
+    public AudioClip rainSound;
+
+    [Header("Grapple Audio")]
+    [Tooltip("Optional AudioSource for grapple sounds. One is added automatically when left empty.")]
+    public AudioSource grappleAudio;
+    [Tooltip("Sound played when the grapple rope fires out.")]
+    public AudioClip grappleFireSound;
+    [Tooltip("Optional looping sound played while the grapple rope is pulling the player. Leave empty for no loop.")]
+    public AudioClip grappleLoopSound;
+    [Tooltip("Sound played when the grapple lets go.")]
+    public AudioClip grappleReleaseSound;
+    [Range(0f, 1f)] public float grappleVolume = 1f;
+
+    [Header("Drinking Water Audio")]
+    [Tooltip("Optional AudioSource for drinking water. One is added automatically when left empty.")]
+    public AudioSource drinkWaterAudio;
+    [Tooltip("Sound played when drinking water from the bottle (and at the well when the well has no clip).")]
+    public AudioClip drinkWaterSound;
+    [Range(0f, 1f)] public float drinkWaterVolume = 0.85f;
+
     [Header("Look")]
     public float lookSensitivity = 120f;
     [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
@@ -501,6 +523,70 @@ public class MobilePlayerController : MonoBehaviour
         }
     }
 
+    private void EnsureGrappleAudio()
+    {
+        if (grappleAudio == null)
+        {
+            grappleAudio = GetComponent<AudioSource>();
+            if (grappleAudio == null) grappleAudio = gameObject.AddComponent<AudioSource>();
+        }
+        grappleAudio.playOnAwake = false;
+        grappleAudio.spatialBlend = 1f;
+    }
+
+    /// <summary>Plays the one-shot sound for firing the grapple rope.</summary>
+    public void PlayGrappleFireSound()
+    {
+        if (grappleFireSound == null) return;
+        EnsureGrappleAudio();
+        grappleAudio.PlayOneShot(grappleFireSound, grappleVolume);
+    }
+
+    /// <summary>Starts the looping grapple rope sound, if one is assigned.</summary>
+    public void StartGrappleLoop()
+    {
+        if (grappleLoopSound == null) return;
+        EnsureGrappleAudio();
+        grappleAudio.loop = true;
+        grappleAudio.clip = grappleLoopSound;
+        grappleAudio.volume = grappleVolume;
+        grappleAudio.Play();
+    }
+
+    /// <summary>Stops the looping grapple rope sound.</summary>
+    public void StopGrappleLoop()
+    {
+        if (grappleAudio == null || !grappleAudio.loop) return;
+        grappleAudio.loop = false;
+        grappleAudio.Stop();
+        grappleAudio.clip = null;
+    }
+
+    /// <summary>Plays the one-shot sound for letting go of the grapple.</summary>
+    public void PlayGrappleReleaseSound()
+    {
+        if (grappleReleaseSound == null) return;
+        EnsureGrappleAudio();
+        grappleAudio.PlayOneShot(grappleReleaseSound, grappleVolume);
+    }
+
+    /// <summary>Plays the drinking-water sound in 2D since it comes from the player.</summary>
+    public void PlayDrinkWaterSound()
+    {
+        if (drinkWaterSound == null) return;
+
+        if (drinkWaterAudio == null)
+        {
+            drinkWaterAudio = GetComponent<AudioSource>();
+            if (drinkWaterAudio == null)
+                drinkWaterAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        drinkWaterAudio.playOnAwake = false;
+        drinkWaterAudio.spatialBlend = 0f;
+        drinkWaterAudio.PlayOneShot(drinkWaterSound, drinkWaterVolume);
+    }
+
     /// <summary>
     /// Spawns the authored smoke explosion at the player's feet as a one-shot
     /// effect. The prefab loops by default, so every system is switched to a
@@ -566,6 +652,9 @@ public class MobilePlayerController : MonoBehaviour
 
     /// <summary>True when a dash can be started (used to dim the UI button).</summary>
     public bool CanDash => dashTimer <= 0f && dashCooldownTimer <= 0f;
+
+    /// <summary>True while the character controller is touching the ground.</summary>
+    public bool IsGrounded => controller != null && controller.isGrounded;
 
     /// <summary>Cooldown remaining as 0..1 for the dash button ring/fill.</summary>
     public float DashCooldownFraction =>
