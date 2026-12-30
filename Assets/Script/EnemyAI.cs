@@ -33,6 +33,13 @@ public class EnemyAI : MonoBehaviour
     [Tooltip("How often the NavMesh destination is refreshed while chasing.")]
     public float repathInterval = 0.25f;
 
+    [Header("Hit Audio")]
+    [Tooltip("Sound played when the enemy is hit by the player.")]
+    public AudioClip hitSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource hitAudio;
+    [Range(0f, 1f)] public float hitVolume = 1f;
+
     [Header("Door Entry")]
     [Tooltip("Damage dealt to a closed door each hit.")]
     public float doorAttackDamage = 15f;
@@ -522,11 +529,15 @@ public class EnemyAI : MonoBehaviour
 
     public void TakeDamage(int damageAmount)
     {
+        if (damageAmount <= 0) return;
+
         health -= damageAmount;
+        bool lethal = health <= 0;
+        PlayHitSound(lethal);
 
         // Getting hit pulls the enemy into combat even if the player shot from
         // outside its normal chase range.
-        if (health > 0)
+        if (!lethal)
         {
             provokedUntil = Time.time + Mathf.Max(0.5f, provokedDuration);
             EnsurePlayer();
@@ -535,6 +546,29 @@ public class EnemyAI : MonoBehaviour
 
         PlayerExperience.AddKillExp(expReward);
         Destroy(gameObject);
+    }
+
+    private void PlayHitSound(bool lethal)
+    {
+        if (hitSound == null) return;
+
+        // On a killing blow the enemy object is destroyed immediately, so play
+        // the clip at its position to let it finish.
+        if (lethal)
+        {
+            AudioSource.PlayClipAtPoint(hitSound, transform.position, hitVolume);
+            return;
+        }
+
+        if (hitAudio == null)
+        {
+            hitAudio = GetComponent<AudioSource>();
+            if (hitAudio == null) hitAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        hitAudio.playOnAwake = false;
+        hitAudio.spatialBlend = 1f;
+        hitAudio.PlayOneShot(hitSound, hitVolume);
     }
 
     private Vector3 PickWanderPoint()

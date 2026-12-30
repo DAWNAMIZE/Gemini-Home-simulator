@@ -43,6 +43,13 @@ public class CustomerAI : MonoBehaviour
     public float eatDuration = 9f;
     public int payment = 25;
 
+    [Header("Audio")]
+    [Tooltip("Sound played when the customer talks / places their order at the seat.")]
+    public AudioClip talkSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource talkAudio;
+    [Range(0f, 1f)] public float talkVolume = 1f;
+
     [Header("References")]
     public Transform seat;
     public Transform exitPoint;
@@ -330,7 +337,25 @@ public class CustomerAI : MonoBehaviour
             State = CustomerState.WaitingForFood;
 
             if (bubble != null) bubble.ShowOrder(requestedDish);
+            PlayTalkSound();
         }
+    }
+
+    private void PlayTalkSound()
+    {
+        if (talkSound == null) return;
+
+        if (talkAudio == null)
+        {
+            talkAudio = GetComponent<AudioSource>();
+            if (talkAudio == null) talkAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        talkAudio.playOnAwake = false;
+        talkAudio.spatialBlend = 1f;
+        talkAudio.minDistance = 2f;
+        talkAudio.maxDistance = 25f;
+        talkAudio.PlayOneShot(talkSound, talkVolume);
     }
 
     private void UpdateWaiting()

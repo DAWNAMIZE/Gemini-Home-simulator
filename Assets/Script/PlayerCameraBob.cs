@@ -17,17 +17,22 @@ public class PlayerCameraBob : MonoBehaviour
     [Header("Footstep Audio")]
     public AudioSource footstepSource;
     public AudioClip[] footstepSounds; // Array so we can add multiple sounds!
+    [Tooltip("Optional walking sound played continuously while moving. When assigned, it is used instead of the per-step one-shots.")]
+    public AudioClip walkingLoopSound;
+    [Range(0f, 1f)] public float footstepVolume = 0.6f;
 
     private float defaultY;
     private float timer = 0;
     private float smoothedSpeed;
     private bool hasStepped = false;
+    private bool walkingLoopActive = false;
     private Vector3 lastPlayerPos;
 
     void Start()
     {
         // Store the camera's starting height
         defaultY = transform.localPosition.y;
+        EnsureFootstepSource();
         
         if (playerBody != null) 
         {
@@ -77,15 +82,24 @@ public class PlayerCameraBob : MonoBehaviour
             float newY = defaultY + Mathf.Sin(timer) * amplitude;
             transform.localPosition = new Vector3(transform.localPosition.x, newY, transform.localPosition.z);
 
-            // Sync the audio: Play a footstep exactly when the camera bobs to the lowest point!
-            if (Mathf.Sin(timer) < -0.9f && !hasStepped)
+            if (walkingLoopSound != null)
             {
-                PlayFootstep();
-                hasStepped = true;
+                UpdateWalkingLoop(intensity);
             }
-            else if (Mathf.Sin(timer) > 0f) // Reset the trigger when the head goes back up
+            else
             {
-                hasStepped = false;
+                StopWalkingLoop();
+
+                // Sync the audio: Play a footstep exactly when the camera bobs to the lowest point!
+                if (Mathf.Sin(timer) < -0.9f && !hasStepped)
+                {
+                    PlayFootstep();
+                    hasStepped = true;
+                }
+                else if (Mathf.Sin(timer) > 0f) // Reset the trigger when the head goes back up
+                {
+                    hasStepped = false;
+                }
             }
         }
         else
@@ -93,6 +107,7 @@ public class PlayerCameraBob : MonoBehaviour
             // Smoothly return the camera to the center when standing still
             timer = 0;
             hasStepped = false;
+            StopWalkingLoop();
             float reset = 1f - Mathf.Exp(-12f * deltaTime);
             float resetY = Mathf.Lerp(transform.localPosition.y, defaultY, reset);
             transform.localPosition = new Vector3(transform.localPosition.x, resetY, transform.localPosition.z);
@@ -102,15 +117,56 @@ public class PlayerCameraBob : MonoBehaviour
     void PlayFootstep()
     {
         // Make sure we actually have sounds loaded
-        if (footstepSounds != null && footstepSounds.Length > 0 && footstepSource != null)
+        if (footstepSounds == null || footstepSounds.Length == 0) return;
+        EnsureFootstepSource();
+        if (footstepSource == null) return;
+
+        // Pick a random footstep sound from the list so it doesn't sound repetitive
+        int randomIndex = Random.Range(0, footstepSounds.Length);
+        AudioClip clip = footstepSounds[randomIndex];
+        if (clip == null) return;
+
+        footstepSource.loop = false;
+        // Randomize the pitch slightly to make the steps sound natural and human
+        footstepSource.pitch = Random.Range(0.85f, 1.15f);
+        footstepSource.PlayOneShot(clip, footstepVolume);
+    }
+
+    private void UpdateWalkingLoop(float intensity)
+    {
+        EnsureFootstepSource();
+        if (footstepSource == null || walkingLoopSound == null) return;
+
+        if (!footstepSource.isPlaying || footstepSource.clip != walkingLoopSound || !footstepSource.loop)
         {
-            // Pick a random footstep sound from the list so it doesn't sound repetitive
-            int randomIndex = Random.Range(0, footstepSounds.Length);
-            footstepSource.clip = footstepSounds[randomIndex];
-            
-            // Randomize the pitch slightly to make the steps sound natural and human
-            footstepSource.pitch = Random.Range(0.85f, 1.15f);
+            footstepSource.clip = walkingLoopSound;
+            footstepSource.loop = true;
+            footstepSource.pitch = 1f;
             footstepSource.Play();
         }
+
+        // Louder and slightly fuller while sprinting, quieter at a walk.
+        footstepSource.volume = footstepVolume * Mathf.Lerp(0.65f, 1f, Mathf.Clamp01(intensity));
+        walkingLoopActive = true;
+    }
+
+    private void StopWalkingLoop()
+    {
+        if (!walkingLoopActive || footstepSource == null) return;
+
+        footstepSource.Stop();
+        footstepSource.loop = false;
+        footstepSource.clip = null;
+        walkingLoopActive = false;
+    }
+
+    private void EnsureFootstepSource()
+    {
+        if (footstepSource == null) footstepSource = GetComponent<AudioSource>();
+        if (footstepSource == null) footstepSource = gameObject.AddComponent<AudioSource>();
+
+        // Own footsteps are heard from the player's own ears, so play them in 2D.
+        footstepSource.playOnAwake = false;
+        footstepSource.spatialBlend = 0f;
     }
 }

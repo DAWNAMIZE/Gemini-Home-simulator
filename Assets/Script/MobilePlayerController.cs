@@ -82,6 +82,13 @@ public class MobilePlayerController : MonoBehaviour
     [Tooltip("Seconds before the landing smoke effect is removed.")]
     public float landingImpactEffectLifetime = 2.6f;
 
+    [Header("Landing Audio (Ground Smash)")]
+    [Tooltip("Sound played when a hard landing triggers the ground smash impact.")]
+    public AudioClip landingImpactSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource landingImpactAudio;
+    [Range(0f, 1f)] public float landingImpactVolume = 0.9f;
+
     [Header("Look")]
     public float lookSensitivity = 120f;
     [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
@@ -417,9 +424,30 @@ public class MobilePlayerController : MonoBehaviour
                 CombatVfx.SpawnLandingImpact(feet, strength);
         }
 
+        PlayLandingImpactSound(strength);
+
         landingShakeStrength = Mathf.Lerp(0.6f, 1f, strength);
         float duration = Mathf.Max(0.05f, landingShakeDuration);
         landingShakeTime = duration * Mathf.Lerp(0.75f, 1.15f, strength);
+    }
+
+    private void PlayLandingImpactSound(float strength)
+    {
+        if (landingImpactSound == null) return;
+
+        if (landingImpactAudio == null)
+        {
+            landingImpactAudio = GetComponent<AudioSource>();
+            if (landingImpactAudio == null)
+                landingImpactAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        float t = Mathf.Clamp01(strength);
+        landingImpactAudio.playOnAwake = false;
+        landingImpactAudio.spatialBlend = 1f;
+        landingImpactAudio.pitch = Mathf.Lerp(1.05f, 0.9f, t);
+        landingImpactAudio.PlayOneShot(landingImpactSound,
+            landingImpactVolume * Mathf.Lerp(0.65f, 1f, t));
     }
 
     /// <summary>

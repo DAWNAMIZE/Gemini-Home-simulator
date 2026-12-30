@@ -34,9 +34,17 @@ public class PlayerVitals : MonoBehaviour
     public AudioSource coughSFX;     // Drag a Cough sound here
     public AudioSource stomachSFX;   // Drag a Growl sound here
 
+    [Header("Hit Audio")]
+    [Tooltip("Sound played when the player takes a hit from an enemy or hazard.")]
+    public AudioClip hitSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource hitAudio;
+    [Range(0f, 1f)] public float hitVolume = 1f;
+
     // Private timers for sounds
     private float nextCoughTime = 0f;
     private float nextGrowlTime = 0f;
+    private float nextHitSoundTime = 0f;
     private DayNightCycle sunSystem;
 
     void Awake()
@@ -191,8 +199,29 @@ public class PlayerVitals : MonoBehaviour
 
         float before = currentHealth;
         currentHealth = Mathf.Clamp(currentHealth - amount, 0f, maxHealth);
-        if (currentHealth < before) PlayerStatusVfx.NotifyDamaged(this);
+        if (currentHealth < before)
+        {
+            PlayerStatusVfx.NotifyDamaged(this);
+            // Ignore tiny per-frame survival/fog drain ticks; real hits are >= 1.
+            if (amount >= 1f) PlayHitSound();
+        }
         if (currentHealth <= 0f) Die();
+    }
+
+    private void PlayHitSound()
+    {
+        if (hitSound == null || Time.time < nextHitSoundTime) return;
+        nextHitSoundTime = Time.time + 0.15f;
+
+        if (hitAudio == null)
+        {
+            hitAudio = GetComponent<AudioSource>();
+            if (hitAudio == null) hitAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        hitAudio.playOnAwake = false;
+        hitAudio.spatialBlend = 0f;
+        hitAudio.PlayOneShot(hitSound, hitVolume);
     }
 
     /// <summary>Lowers hygiene when the player gets dirty.</summary>

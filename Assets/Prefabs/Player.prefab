@@ -467,5 +467,6 @@ MonoBehaviour:
   scaleWithPlayerSpeed: 1
   playerBody: {fileID: 5102977637981659289}
   footstepSource: {fileID: 0}
-  footstepSounds:
-  - {fileID: 0}
+  footstepSounds: []
+  walkingLoopSound: {fileID: 8300000, guid: 5f0c458f3a41efd4aa27ea25ddc38edf, type: 3}
+  footstepVolume: 0.6

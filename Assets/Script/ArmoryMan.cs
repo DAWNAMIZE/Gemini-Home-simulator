@@ -8,6 +8,13 @@ public class ArmoryMan : MonoBehaviour, IInteractable
     [Header("Armory")]
     public string shopName = "Armory";
 
+    [Header("Audio")]
+    [Tooltip("Sound played when the trader talks to the player.")]
+    public AudioClip talkSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource talkAudio;
+    [Range(0f, 1f)] public float talkVolume = 1f;
+
     void Awake()
     {
         if (GetComponent<Collider>() == null)
@@ -34,6 +41,24 @@ public class ArmoryMan : MonoBehaviour, IInteractable
 
     public void Interact()
     {
+        PlayTalkSound();
         ArmoryUI.Show(this);
+    }
+
+    private void PlayTalkSound()
+    {
+        if (talkSound == null) return;
+
+        if (talkAudio == null)
+        {
+            talkAudio = GetComponent<AudioSource>();
+            if (talkAudio == null) talkAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        talkAudio.playOnAwake = false;
+        talkAudio.spatialBlend = 1f;
+        talkAudio.minDistance = 2f;
+        talkAudio.maxDistance = 25f;
+        talkAudio.PlayOneShot(talkSound, talkVolume);
     }
 }

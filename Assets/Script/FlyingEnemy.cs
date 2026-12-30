@@ -57,6 +57,13 @@ public class FlyingEnemy : MonoBehaviour
     [Tooltip("Experience awarded to the player when this enemy dies.")]
     public int expReward = 35;
 
+    [Header("Hit Audio")]
+    [Tooltip("Sound played when the flier is hit by the player.")]
+    public AudioClip hitSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource hitAudio;
+    [Range(0f, 1f)] public float hitVolume = 1f;
+
     [Header("Visual")]
     public float bodyScale = 0.8f;
     public Color bodyColor = new Color(0.38f, 0.66f, 0.20f);
@@ -684,7 +691,9 @@ public class FlyingEnemy : MonoBehaviour
         if (state == FlightState.Dead || amount <= 0) return;
 
         health -= amount;
-        if (health > 0) return;
+        bool lethal = health <= 0;
+        PlayHitSound(lethal);
+        if (!lethal) return;
 
         state = FlightState.Dead;
 
@@ -692,6 +701,29 @@ public class FlyingEnemy : MonoBehaviour
 
         if (hive != null) hive.NotifyEnemyGone(this);
         Destroy(gameObject);
+    }
+
+    private void PlayHitSound(bool lethal)
+    {
+        if (hitSound == null) return;
+
+        // On a killing blow the flier is destroyed immediately, so play the
+        // clip at its position to let it finish.
+        if (lethal)
+        {
+            AudioSource.PlayClipAtPoint(hitSound, transform.position, hitVolume);
+            return;
+        }
+
+        if (hitAudio == null)
+        {
+            hitAudio = GetComponent<AudioSource>();
+            if (hitAudio == null) hitAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        hitAudio.playOnAwake = false;
+        hitAudio.spatialBlend = 1f;
+        hitAudio.PlayOneShot(hitSound, hitVolume);
     }
 
     // ------------------------------------------------------------------

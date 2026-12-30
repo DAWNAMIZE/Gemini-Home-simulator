@@ -473,7 +473,7 @@ Transform:
   m_GameObject: {fileID: 5858101322932826980}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.3, z: -0.1}
+  m_LocalPosition: {x: 0, y: 0.628, z: -0.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -618,7 +618,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.04774273, z: 0, w: 0.9988597}
   m_LocalPosition: {x: 85.58335, y: -2.6241226, z: 20.26641}
-  m_LocalScale: {x: 2.09063, y: 1.7248, z: 1.7248}
+  m_LocalScale: {x: 2.4940965, y: 1.7858579, z: 1.7858579}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1577621813422019560}
@@ -642,7 +642,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WindowRepairPoint
   windowName: Window-1
-  interactionRange: 3.2
+  interactionRange: 5
   barricadeAnchor: {fileID: 7861112489480489271}
-  barricadePrefab: {fileID: 8405839248971487450, guid: 9fc5d0f9f2bdbf4469af4bd770942771, type: 3}
+  barricadePrefab: {fileID: 287625791958464770, guid: 8973d278752e1ac44a8f392b039ad7dd, type: 3}
   barricade: {fileID: 0}
+  repairSound: {fileID: 8300000, guid: 3b2e8871b23c7d143bfa82ae773113cd, type: 3}
+  repairAudioSource: {fileID: 0}
+  repairVolume: 1
+  autoRepair: 1
+  autoRepairDelay: 0.35

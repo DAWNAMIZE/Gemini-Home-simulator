@@ -30,6 +30,13 @@ public class MeleeWeapon : MonoBehaviour
     public float hitRadius = 0.55f;
     public LayerMask hitMask = ~0;
 
+    [Header("Hit Audio")]
+    [Tooltip("Impact sound played when a swing connects with something.")]
+    public AudioClip hitSound;
+    [Tooltip("Optional AudioSource. One is added automatically when left empty.")]
+    public AudioSource hitAudio;
+    [Range(0f, 1f)] public float hitVolume = 1f;
+
     private Quaternion restLocalRotation = Quaternion.identity;
     private bool swinging;
     private float swingElapsed;
@@ -162,6 +169,8 @@ public class MeleeWeapon : MonoBehaviour
             if (hit.collider == null) continue;
             if (player != null && hit.collider.transform.IsChildOf(player)) continue;
 
+            PlayHitSound();
+
             EnemyAI enemy = hit.collider.GetComponentInParent<EnemyAI>();
             if (enemy != null)
             {
@@ -172,6 +181,21 @@ public class MeleeWeapon : MonoBehaviour
             hit.collider.SendMessage("TakeDamage", damage, SendMessageOptions.DontRequireReceiver);
             return;
         }
+    }
+
+    private void PlayHitSound()
+    {
+        if (hitSound == null) return;
+
+        if (hitAudio == null)
+        {
+            hitAudio = GetComponent<AudioSource>();
+            if (hitAudio == null) hitAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        hitAudio.playOnAwake = false;
+        hitAudio.spatialBlend = 1f;
+        hitAudio.PlayOneShot(hitSound, hitVolume);
     }
 
     private static float EaseOutCubic(float t)
