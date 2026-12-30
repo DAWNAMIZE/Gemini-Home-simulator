@@ -158,8 +158,16 @@ public class FireLamp : MonoBehaviour
     {
         IsEquipped = equipped;
 
-        if (!equipped) SetLit(false);
-        gameObject.SetActive(equipped);
+        if (!equipped)
+        {
+            SetLit(false);
+            gameObject.SetActive(false);
+            return;
+        }
+
+        // The lamp is always lit while it is in the player's hand.
+        gameObject.SetActive(true);
+        if (!IsLit) SetLit(true);
     }
 
     /// <summary>Returns true when the lamp actually changed state.</summary>
@@ -230,6 +238,9 @@ public class FireLamp : MonoBehaviour
     public void Refill()
     {
         fuel = Mathf.Max(0f, capacity);
+
+        // A held lamp that ran dry comes back on as soon as it is refilled.
+        if (IsEquipped && !IsLit) SetLit(true);
     }
 
     void Update()

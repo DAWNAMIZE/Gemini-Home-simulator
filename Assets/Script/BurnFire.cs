@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// A burning fire where the player refills the fire lamp. Stand close and tap
-/// the lamp panel on the HUD; <see cref="FireLampUI"/> handles the refill.
+/// the lamp panel on the HUD (or press Q on the desktop PC scheme);
+/// <see cref="FireLampUI"/> handles the refill.
 /// </summary>
 public class BurnFire : MonoBehaviour
 {

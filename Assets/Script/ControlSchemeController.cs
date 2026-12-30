@@ -77,7 +77,7 @@ public class ControlSchemeController : MonoBehaviour
             // The touch Eat/Drop/Place popup cannot be clicked with a locked
             // cursor; PC mode uses left-click serving instead.
             FoodActionUI.Hide();
-            ToastUI.Show("Controls: PC  -  WASD move, mouse look, LMB action, E powers");
+            ToastUI.Show("Controls: PC  -  WASD move, mouse look, LMB action, E powers, Q lamp");
             return;
         }
 

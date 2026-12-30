@@ -4,9 +4,10 @@ using TMPro;
 
 /// <summary>
 /// Fire lamp panel on the HUD, directly under the water bottle. Tapping the
-/// panel equips or puts away the lamp. While the lamp is held, ON and OFF
-/// buttons control the flame. Standing next to a <see cref="BurnFire"/> turns
-/// the next tap into a refill.
+/// panel (or pressing Q on the desktop PC scheme) puts the lamp in hand with
+/// its light already on; tapping/pressing again puts it away and the light
+/// goes out. Standing next to a <see cref="BurnFire"/> refills the lamp while
+/// it is held.
 /// </summary>
 public class FireLampUI : MonoBehaviour
 {
@@ -21,7 +22,7 @@ public class FireLampUI : MonoBehaviour
     public float handScale = 0.45f;
 
     private const float PanelWidth = 150f;
-    private const float PanelHeight = 200f;
+    private const float PanelHeight = 112f;
     private const float PanelGap = 8f;
     private const float FuelWidth = 88f;
     private const float FuelHeight = 12f;
@@ -36,9 +37,6 @@ public class FireLampUI : MonoBehaviour
     private RectTransform fuelFillRect;
     private TMP_Text amountLabel;
     private TMP_Text hintLabel;
-    private GameObject controlsRow;
-    private Button onButton;
-    private Button offButton;
 
     private FireLamp lamp;
     private bool equipped;
@@ -225,26 +223,7 @@ public class FireLampUI : MonoBehaviour
         hintRect.anchorMax = new Vector2(0.5f, 1f);
         hintRect.pivot = new Vector2(0.5f, 1f);
         hintRect.anchoredPosition = new Vector2(0f, -62f);
-        hintRect.sizeDelta = new Vector2(96f, 28f);
-
-        RectTransform controls = RuntimeUI.CreateRect(root.transform, "Controls");
-        controlsRow = controls.gameObject;
-        controls.anchorMin = new Vector2(0.5f, 1f);
-        controls.anchorMax = new Vector2(0.5f, 1f);
-        controls.pivot = new Vector2(0.5f, 1f);
-        controls.anchoredPosition = new Vector2(0f, -96f);
-        controls.sizeDelta = new Vector2(92f, 26f);
-
-        onButton = RuntimeUI.CreateButton(controls, "OnButton", "ON",
-            new Vector2(42f, 24f), new Vector2(-23f, 0f),
-            new Vector2(0.5f, 0.5f),
-            new Color(1f, 0.58f, 0.16f, 0.95f), OnOnClicked);
-        offButton = RuntimeUI.CreateButton(controls, "OffButton", "OFF",
-            new Vector2(42f, 24f), new Vector2(23f, 0f),
-            new Vector2(0.5f, 0.5f),
-            new Color(0.25f, 0.26f, 0.30f, 0.95f), OnOffClicked);
-
-        controlsRow.SetActive(false);
+        hintRect.sizeDelta = new Vector2(132f, 28f);
     }
 
     private static float GetPanelCenterY(Transform parent)
@@ -271,38 +250,39 @@ public class FireLampUI : MonoBehaviour
         if (Time.unscaledTime < nextUseTime) return;
         nextUseTime = Time.unscaledTime + UseCooldown;
 
+        ToggleLamp();
+    }
+
+    /// <summary>
+    /// One-button lamp toggle shared by the HUD panel (Android/touch and the
+    /// desktop Mobile scheme) and the Q hotkey (desktop PC scheme). Equipping
+    /// puts the lamp in hand with its light automatically on; toggling again
+    /// makes it disappear and turns the light off. Next to a burn fire, a lamp
+    /// that is not full is refuelled instead of being put away.
+    /// </summary>
+    public void ToggleLamp()
+    {
         NearbyFireRefresh();
 
-        if (nearbyFire != null)
+        if (nearbyFire != null && lamp != null &&
+            (!equipped || lamp.FuelNormalized < 0.999f))
         {
-            if (lamp == null && !EquipLamp()) return;
-
+            bool wasFull = lamp.FuelNormalized >= 0.999f;
             lamp.Refill();
-            ToastUI.Show("Lamp refilled.");
+            if (!equipped && !EquipLamp()) return;
+            if (!wasFull) ToastUI.Show("Lamp refilled.");
             RefreshVisuals();
             return;
         }
 
-        if (equipped) UnequipLamp();
-        else EquipLamp();
-
-        RefreshVisuals();
-    }
-
-    private void OnOnClicked()
-    {
-        if (lamp == null || !equipped) return;
-
-        lamp.SetLit(true);
-        RefreshVisuals();
-    }
-
-    private void OnOffClicked()
-    {
-        if (lamp == null) return;
-
-        lamp.SetLit(false);
-        RefreshVisuals();
+        if (equipped)
+        {
+            UnequipLamp();
+        }
+        else
+        {
+            EquipLamp();
+        }
     }
 
     public bool EquipLamp()
@@ -312,8 +292,8 @@ public class FireLampUI : MonoBehaviour
         if (lamp == null) return false;
 
         equipped = true;
+        // FireLamp lights itself as soon as it is equipped.
         lamp.SetEquipped(true);
-        lamp.SetLit(false);
         RefreshVisuals();
         return true;
     }
@@ -423,37 +403,22 @@ public class FireLampUI : MonoBehaviour
 
         if (hintLabel != null)
         {
-            if (nearbyFire != null)
+            bool pc = ControlScheme.IsPcMode;
+            if (nearbyFire != null && lamp != null && fraction < 0.999f)
             {
-                hintLabel.text = lamp != null && fraction >= 0.999f
-                    ? "Lamp full"
-                    : "Tap to refuel";
+                hintLabel.text = pc ? "Q to refuel" : "Tap to refuel";
             }
             else if (!equipped)
             {
-                hintLabel.text = "Tap to equip";
-            }
-            else if (lit)
-            {
-                hintLabel.text = "Light is on";
+                hintLabel.text = lamp != null && fraction <= 0.001f
+                    ? "Empty - refuel at fire"
+                    : (pc ? "Q to equip" : "Tap to equip");
             }
             else
             {
-                hintLabel.text = "Tap ON to light";
+                hintLabel.text = pc ? "Q to put away" : "Tap to put away";
             }
         }
-
-        if (controlsRow != null)
-            controlsRow.SetActive(equipped);
-
-        if (onButton != null)
-        {
-            onButton.interactable = equipped && lamp != null && !lit &&
-                                    fraction > 0.001f;
-        }
-
-        if (offButton != null)
-            offButton.interactable = equipped && lamp != null && lit;
 
         if (accentImage != null)
         {

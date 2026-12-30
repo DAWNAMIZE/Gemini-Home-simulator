@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 ///     armed power -> STRIKE, targeted grapple orb -> grapple,
 ///     otherwise -> interact
 /// - E opens the power wheel and 1-5 arm a power (PowerWheelUI)
+/// - Q puts the fire lamp in hand (lit automatically) or away again (FireLampUI)
 /// Touch joysticks and on-screen buttons keep working unchanged.
 /// </summary>
 [DefaultExecutionOrder(90)]
@@ -44,6 +45,9 @@ public class PCInputController : MonoBehaviour
         bool held = PrimaryHeld();
         if (holdingGrapple && (!held || ControlScheme.IsPcInputBlocked()))
             CancelHeldInput();
+
+        if (!ControlScheme.IsPcInputBlocked() && LampHotkeyPressedThisFrame())
+            ToggleLamp();
 
         if (!PrimaryPressedThisFrame()) return;
 
@@ -113,6 +117,13 @@ public class PCInputController : MonoBehaviour
         if (player != null) player.Interact();
     }
 
+    private static void ToggleLamp()
+    {
+        FireLampUI lampUi = FireLampUI.instance;
+        if (lampUi == null) lampUi = FireLampUI.GetOrCreate(null);
+        if (lampUi != null) lampUi.ToggleLamp();
+    }
+
     private bool IsPointerOverUI()
     {
         // While the cursor is captured there is no free pointer to click UI.
@@ -146,6 +157,12 @@ public class PCInputController : MonoBehaviour
         return mouse != null && mouse.leftButton.isPressed;
     }
 
+    private static bool LampHotkeyPressedThisFrame()
+    {
+        Keyboard keyboard = Keyboard.current;
+        return keyboard != null && keyboard.qKey.wasPressedThisFrame;
+    }
+
     private static Vector2 PointerPosition()
     {
         Mouse mouse = Mouse.current;
@@ -154,6 +171,7 @@ public class PCInputController : MonoBehaviour
 #else
     private static bool PrimaryPressedThisFrame() => Input.GetMouseButtonDown(0);
     private static bool PrimaryHeld() => Input.GetMouseButton(0);
+    private static bool LampHotkeyPressedThisFrame() => Input.GetKeyDown(KeyCode.Q);
     private static Vector2 PointerPosition() => Input.mousePosition;
 #endif
 }
