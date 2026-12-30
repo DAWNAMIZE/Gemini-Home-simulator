@@ -89,6 +89,23 @@ public class MobilePlayerController : MonoBehaviour
     public AudioSource landingImpactAudio;
     [Range(0f, 1f)] public float landingImpactVolume = 0.9f;
 
+    [Header("Power Audio")]
+    [Tooltip("Optional AudioSource for power strikes. One is added automatically when left empty.")]
+    public AudioSource powerAudio;
+    [Tooltip("Default sound played when any power strikes. Used when a power-specific clip is empty.")]
+    public AudioClip powerSound;
+    [Tooltip("Optional override played when Thunder Lightning strikes.")]
+    public AudioClip thunderPowerSound;
+    [Tooltip("Optional override played when Fire Blast strikes.")]
+    public AudioClip fireBlastPowerSound;
+    [Tooltip("Optional override played when Sword Rain strikes.")]
+    public AudioClip swordRainPowerSound;
+    [Tooltip("Optional override played when Smoke Drain strikes.")]
+    public AudioClip smokeDrainPowerSound;
+    [Tooltip("Optional override played when Arrow Spikes strikes.")]
+    public AudioClip arrowSpikesPowerSound;
+    [Range(0f, 1f)] public float powerVolume = 1f;
+
     [Header("Look")]
     public float lookSensitivity = 120f;
     [Tooltip("Input smoothing. Lower values make the look respond immediately.")]
@@ -448,6 +465,40 @@ public class MobilePlayerController : MonoBehaviour
         landingImpactAudio.pitch = Mathf.Lerp(1.05f, 0.9f, t);
         landingImpactAudio.PlayOneShot(landingImpactSound,
             landingImpactVolume * Mathf.Lerp(0.65f, 1f, t));
+    }
+
+    /// <summary>
+    /// Plays the strike sound for a power. Uses the power-specific clip when
+    /// assigned, otherwise falls back to the shared powerSound.
+    /// </summary>
+    public void PlayPowerSound(PowerType type)
+    {
+        AudioClip clip = GetPowerSound(type);
+        if (clip == null) clip = powerSound;
+        if (clip == null) return;
+
+        if (powerAudio == null)
+        {
+            powerAudio = GetComponent<AudioSource>();
+            if (powerAudio == null) powerAudio = gameObject.AddComponent<AudioSource>();
+        }
+
+        powerAudio.playOnAwake = false;
+        powerAudio.spatialBlend = 1f;
+        powerAudio.PlayOneShot(clip, powerVolume);
+    }
+
+    private AudioClip GetPowerSound(PowerType type)
+    {
+        switch (type)
+        {
+            case PowerType.ThunderLightning: return thunderPowerSound;
+            case PowerType.FireBlast: return fireBlastPowerSound;
+            case PowerType.SwordRain: return swordRainPowerSound;
+            case PowerType.SmokeDrain: return smokeDrainPowerSound;
+            case PowerType.ArrowSpikes: return arrowSpikesPowerSound;
+            default: return null;
+        }
     }
 
     /// <summary>

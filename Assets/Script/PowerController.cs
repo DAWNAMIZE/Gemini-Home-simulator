@@ -386,6 +386,8 @@ public class PowerController : MonoBehaviour
 
     private void ExecuteStrike(PowerType type, PowerDefinition def, Vector3 point, Vector3 normal)
     {
+        if (playerController != null) playerController.PlayPowerSound(type);
+
         switch (type)
         {
             case PowerType.ThunderLightning:
