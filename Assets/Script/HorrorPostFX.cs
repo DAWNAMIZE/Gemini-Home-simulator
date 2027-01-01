@@ -26,9 +26,9 @@ public class HorrorPostFX : MonoBehaviour
     [Tooltip("Extra film grain at maximum dread. Kept low so the image stays crisp.")]
     public float grainBoost = 0.04f;
     [Tooltip("Extra desaturation (negative saturation) at maximum dread.")]
-    public float desaturationBoost = 10f;
+    public float desaturationBoost = 8f;
     [Tooltip("Extra contrast at maximum dread.")]
-    public float contrastBoost = 4f;
+    public float contrastBoost = 3f;
     [Tooltip("Extra chromatic aberration at maximum dread. Kept subtle to avoid smearing the crosshair.")]
     public float aberrationBoost = 0.025f;
 
@@ -159,8 +159,8 @@ public class HorrorPostFX : MonoBehaviour
         filmGrain.intensity.value = 0.03f + grainBoost * dread;
         filmGrain.response.value = 0.75f + 0.15f * dread;
 
-        colorAdjustments.saturation.value = -10f - desaturationBoost * dread;
-        colorAdjustments.contrast.value = 8f + contrastBoost * dread;
+        colorAdjustments.saturation.value = -6f - desaturationBoost * dread;
+        colorAdjustments.contrast.value = 12f + contrastBoost * dread;
 
         chromaticAberration.intensity.value = aberrationBoost * dread;
     }
